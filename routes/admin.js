@@ -18,13 +18,13 @@ const router = express.Router();
 router.get("/pending", protect, adminOnly, async (req, res) => {
   try {
     const [pendingProperties, pendingMaterials, pendingTourism, pendingMovers, pendingSellers, pendingBusinesses, pendingAccommodationsRaw] = await Promise.all([
-      Property.find({ status: "pending" }).populate("owner", "name email phone").sort({ createdAt: -1 }),
-      Material.find({ status: "pending" }).populate("seller", "name email phone").sort({ createdAt: -1 }),
-      TourismListing.find({ status: "pending" }).populate("owner", "name email phone").sort({ createdAt: -1 }),
+      Property.find({ status: "pending" }).populate("owner", "name email phone axxUserId").populate("assignedAgent", "name agentProfile axxUserId agentListingId").sort({ createdAt: -1 }),
+      Material.find({ status: "pending" }).populate("seller", "name email phone axxUserId").sort({ createdAt: -1 }),
+      TourismListing.find({ status: "pending" }).populate("owner", "name email phone axxUserId").sort({ createdAt: -1 }),
       User.find({ role: "mover", status: "pending" }).sort({ createdAt: -1 }),
-      SellerVerification.find({ status: "pending" }).populate("seller", "name email phone").sort({ createdAt: -1 }),
-      Business.find({ status: "pending" }).populate("owner", "name email phone").sort({ createdAt: -1 }),
-      Accommodation.find({ status: { $in: ["pending_review", "pending"] } }).populate("owner", "name email phone").sort({ createdAt: -1 }),
+      SellerVerification.find({ status: "pending" }).populate("seller", "name email phone axxUserId").sort({ createdAt: -1 }),
+      Business.find({ status: "pending" }).populate("owner", "name email phone axxUserId").sort({ createdAt: -1 }),
+      Accommodation.find({ status: { $in: ["pending_review", "pending"] } }).populate("owner", "name email phone axxUserId").populate("assignedAgent", "name agentProfile axxUserId agentListingId").sort({ createdAt: -1 }),
     ]);
 
     // Populate images for pending accommodations
@@ -66,19 +66,20 @@ router.get("/all", protect, adminOnly, async (req, res) => {
     switch (type) {
       case "properties":
         data = await Property.find(status ? { status } : {})
-          .populate("owner", "name email phone")
+          .populate("owner", "name email phone axxUserId")
+          .populate("assignedAgent", "name agentProfile axxUserId agentListingId")
           .sort({ createdAt: -1 });
         break;
       case "materials":
         //  FIXED: Map "approved" status to "active" for materials
         const materialStatus = status === "approved" ? "active" : status;
         data = await Material.find(materialStatus ? { status: materialStatus } : {})
-          .populate("seller", "name email phone")
+          .populate("seller", "name email phone axxUserId")
           .sort({ createdAt: -1 });
         break;
       case "tourism":
         data = await TourismListing.find(status ? { status } : {})
-          .populate("owner", "name email phone")
+          .populate("owner", "name email phone axxUserId")
           .sort({ createdAt: -1 });
         break;
       case "movers":
@@ -87,7 +88,7 @@ router.get("/all", protect, adminOnly, async (req, res) => {
         break;
       case "sellers":
         data = await SellerVerification.find(status ? { status } : {})
-          .populate("seller", "name email phone")
+          .populate("seller", "name email phone axxUserId")
           .sort({ createdAt: -1 });
         break;
       case "accommodations":
@@ -104,7 +105,8 @@ router.get("/all", protect, adminOnly, async (req, res) => {
           }
         }
         const accList = await Accommodation.find(accStatusFilter)
-          .populate("owner", "name email phone")
+          .populate("owner", "name email phone axxUserId")
+          .populate("assignedAgent", "name agentProfile axxUserId agentListingId")
           .sort({ createdAt: -1 });
 
         const accItemIds = accList.map(a => a._id);
@@ -124,9 +126,9 @@ router.get("/all", protect, adminOnly, async (req, res) => {
       case "sold":
         // Get all sold items across different types
         const [soldProperties, soldMaterials, soldTourism] = await Promise.all([
-          Property.find({ status: "sold" }).populate("owner", "name email phone").sort({ createdAt: -1 }),
-          Material.find({ status: "sold" }).populate("seller", "name email phone").sort({ createdAt: -1 }),
-          TourismListing.find({ status: "sold" }).populate("owner", "name email phone").sort({ createdAt: -1 }),
+          Property.find({ status: "sold" }).populate("owner", "name email phone axxUserId").populate("assignedAgent", "name agentProfile axxUserId agentListingId").sort({ createdAt: -1 }),
+          Material.find({ status: "sold" }).populate("seller", "name email phone axxUserId").sort({ createdAt: -1 }),
+          TourismListing.find({ status: "sold" }).populate("owner", "name email phone axxUserId").sort({ createdAt: -1 }),
         ]);
         data = [
           ...soldProperties.map(item => ({ ...item.toObject(), itemType: "property" })),
@@ -569,7 +571,7 @@ router.get("/public/users", async (req, res) => {
     }
 
     const users = await User.find(filter)
-      .select("name profileImage role county createdAt phone")
+      .select("name profileImage role county createdAt phone axxUserId agentListingId")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, users });

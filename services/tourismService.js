@@ -209,7 +209,7 @@ export async function updateOwnerProfile(ownerId, body, avatarFile) {
 }
 
 export async function getOwnerProfile(ownerId) {
-  const user = await User.findById(ownerId).select("name email phone role createdAt");
+  const user = await User.findById(ownerId).select("name email phone role axxUserId agentListingId createdAt");
   if (!user) {
     const err = new Error("User not found");
     err.status = 404;
@@ -458,7 +458,12 @@ export async function registerProviderAndListing(body, files = []) {
   return {
     listing: formatTourismCard(listing),
     token,
-    user: { id: user._id, name: user.name, email: user.email },
+    user: {
+      id: user._id,
+      axxUserId: user.axxUserId,
+      name: user.name,
+      email: user.email,
+    },
   };
 }
 

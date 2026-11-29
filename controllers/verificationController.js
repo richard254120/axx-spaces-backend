@@ -185,7 +185,7 @@ export const getPendingVerifications = async (req, res) => {
     const verifications = await Verification.find({
       status: statusFilter,
     })
-      .populate("user", "name email phone profileImage")
+      .populate("user", "name email phone profileImage axxUserId agentListingId")
       .sort({ submittedAt: -1 })
       .skip((page - 1) * limit)
       .limit(parseInt(limit));
@@ -383,7 +383,7 @@ export const getVerificationDetails = async (req, res) => {
     const { id } = req.params;
 
     const verification = await Verification.findById(id)
-      .populate("user", "name email phone profileImage role studentVerificationStatus standardVerificationStatus premiumVerificationStatus verificationBadges")
+      .populate("user", "name email phone profileImage role studentVerificationStatus standardVerificationStatus premiumVerificationStatus verificationBadges axxUserId agentListingId")
       .populate("reviewedBy", "name email");
 
     if (!verification) {

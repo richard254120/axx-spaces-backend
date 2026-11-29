@@ -94,7 +94,7 @@ router.get("/admin/pending", auth, async (req, res) => {
     }
 
     const pending = await SellerVerification.find({ status: "pending" })
-      .populate("seller", "name email phone")
+      .populate("seller", "name email phone axxUserId")
       .sort({ createdAt: -1 });
 
     res.json(pending);
@@ -174,7 +174,7 @@ router.patch("/:id/reject", auth, async (req, res) => {
 router.get("/sellers/verified", async (req, res) => {
   try {
     const verified = await SellerVerification.find({ status: "verified" })
-      .populate("seller", "name phone")
+      .populate("seller", "name phone axxUserId")
       .select("seller rating completedTransactions responseTime");
 
     res.json(verified);

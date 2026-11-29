@@ -65,9 +65,12 @@ router.post("/register", auth, async (req, res) => {
       message: "Agency registered successfully",
       agency: {
         _id: agency._id,
+        listingId: agency.listingId,
         name: agency.name,
         registrationNumber: agency.registrationNumber,
         admin: adminUser._id,
+        adminAxxUserId: adminUser.axxUserId,
+        adminAgentListingId: adminUser.agentListingId,
       },
     });
   } catch (error) {
@@ -126,6 +129,7 @@ router.post("/:agencyId/agents/invite", auth, async (req, res) => {
       message: "Agent added to agency successfully",
       agency: {
         _id: agency._id,
+        listingId: agency.listingId,
         name: agency.name,
         agents: agency.agents,
       },
@@ -154,7 +158,14 @@ router.get("/:agencyId/agents", auth, async (req, res) => {
       .select("-password")
       .sort({ name: 1 });
 
-    res.json(agents);
+    res.json({
+      agents,
+      agency: {
+        _id: agency._id,
+        listingId: agency.listingId,
+        name: agency.name,
+      },
+    });
   } catch (error) {
     console.error("Get agency agents error:", error);
     res.status(500).json({ error: "Failed to fetch agency agents" });
@@ -203,7 +214,7 @@ router.delete("/:agencyId/agents/:agentId", auth, async (req, res) => {
 router.get("/", auth, adminOnly, async (req, res) => {
   try {
     const agencies = await Agency.find()
-      .populate("admin", "name email phone")
+      .populate("admin", "name email phone axxUserId agentListingId")
       .sort({ createdAt: -1 });
 
     res.json(agencies);

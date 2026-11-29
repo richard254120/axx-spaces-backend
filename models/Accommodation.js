@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { addPublicListingId, LISTING_PREFIXES } from "../utils/publicIds.js";
 
 const accommodationSchema = new mongoose.Schema(
   {
@@ -170,6 +171,8 @@ const accommodationSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+addPublicListingId(accommodationSchema, LISTING_PREFIXES.accommodation);
 
 // Auto-unfeature expired promotions
 accommodationSchema.pre("save", function (next) {

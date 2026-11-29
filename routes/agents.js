@@ -62,6 +62,8 @@ router.post("/apply", auth, async (req, res) => {
       message: "Agent application submitted successfully. Pending verification.",
       user: {
         _id: user._id,
+        axxUserId: user.axxUserId,
+        agentListingId: user.agentListingId,
         name: user.name,
         role: user.role,
         agentProfile: user.agentProfile,
@@ -165,11 +167,13 @@ router.get("/:id/public", async (req, res) => {
       ],
       status: "approved"
     })
-      .select("title location county price propertyType bedrooms bathrooms images")
+      .select("title listingId location county price propertyType bedrooms bathrooms images")
       .lean();
 
     res.json({
       _id: agent._id,
+      axxUserId: agent.axxUserId,
+      agentListingId: agent.agentListingId,
       name: agent.name,
       email: agent.email,
       profileImage: agent.profileImage || "",
@@ -610,6 +614,8 @@ router.post("/purchase-package", auth, async (req, res) => {
         },
         user: {
           _id: user._id,
+          axxUserId: user.axxUserId,
+          agentListingId: user.agentListingId,
           name: user.name,
           agentProfile: user.agentProfile,
         },
@@ -731,6 +737,8 @@ router.get("/all-packages", auth, adminOnly, async (req, res) => {
 
         return {
           _id: agent._id,
+          axxUserId: agent.axxUserId,
+          agentListingId: agent.agentListingId,
           name: agent.name,
           email: agent.email,
           phone: agent.phone,
@@ -866,6 +874,8 @@ router.get("/pending-purchases", auth, adminOnly, async (req, res) => {
 
     const pendingPurchases = agents.map(agent => ({
       _id: agent._id,
+      axxUserId: agent.axxUserId,
+      agentListingId: agent.agentListingId,
       name: agent.name,
       email: agent.email,
       phone: agent.phone,

@@ -24,6 +24,7 @@ export function formatTourismCard(listing) {
   return {
     id: obj._id,
     _id: obj._id,
+    listingId: obj.listingId,
     name: obj.name,
     location: obj.location,
     county: obj.county,

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { addPublicListingId, LISTING_PREFIXES } from "../utils/publicIds.js";
 
 const businessSchema = new mongoose.Schema({
   owner: {
@@ -306,6 +307,8 @@ const businessSchema = new mongoose.Schema({
     default: Date.now,
   },
 });
+
+addPublicListingId(businessSchema, LISTING_PREFIXES.biashara);
 
 businessSchema.pre("save", function (next) {
   this.updatedAt = Date.now();

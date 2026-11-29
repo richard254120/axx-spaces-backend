@@ -33,6 +33,51 @@ export const sendEmail = async ({ to, subject, html }) => {
   }
 };
 
+export const sendPasswordResetEmail = async ({ to, subject, html }) => {
+  let resendError;
+
+  if (resend) {
+    try {
+      const result = await resend.emails.send({
+        from: FROM_EMAIL,
+        to,
+        subject,
+        html,
+      });
+      if (result.error) {
+        throw new Error(result.error.message || "Failed to send via Resend");
+      }
+      console.log(` Password reset email sent via Resend to ${to}. Message ID: ${result.data?.id}`);
+      return result;
+    } catch (error) {
+      resendError = error;
+      console.error("Resend password-reset delivery failed:", error.message);
+    }
+  }
+
+  if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
+    const nodemailer = (await import("nodemailer")).default;
+    const transporter = nodemailer.createTransport({
+      service: process.env.EMAIL_SERVICE || "gmail",
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASSWORD,
+      },
+    });
+    const info = await transporter.sendMail({
+      from: `"AxxSpace" <${process.env.EMAIL_USER}>`,
+      to,
+      subject,
+      html,
+    });
+    console.log(` Password reset email sent via Nodemailer to ${to}. Message ID: ${info.messageId}`);
+    return info;
+  }
+
+  if (resendError) throw resendError;
+  throw new Error("Password reset email delivery is not configured");
+};
+
 export const sendSMS = async ({ to, message }) => {
   console.log(` [SMS Mock] Sent to ${to}: ${message}`);
   return { success: true };

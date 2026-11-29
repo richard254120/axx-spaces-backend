@@ -12,6 +12,7 @@ import { fileURLToPath } from "url";
 
 // Security Middleware
 import security from "./middleware/security.js";
+import { ensurePublicIdIndexes } from "./utils/publicIds.js";
 // Agent QR Scan Tracking System - v1.0
 
 const __filename = fileURLToPath(import.meta.url);
@@ -111,6 +112,7 @@ app.use(compression({
 // ====================== BODY PARSERS ======================
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
+security.applyBodySecurity(app);
 
 console.log(" Security middleware configured");
 
@@ -169,6 +171,9 @@ mongoose.connect(process.env.MONGO_URI)
     } catch (indexErr) {
       console.error(" Error updating unique indexes:", indexErr.message);
     }
+
+    await ensurePublicIdIndexes();
+    console.log(" Public ID unique indexes ready");
   })
   .catch((err) => {
     console.error(" MongoDB connection error:", err.message);

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { addPublicListingId, AXXGO_CATEGORY_PREFIXES } from "../utils/publicIds.js";
 
 const axxGoListingSchema = new mongoose.Schema(
   {
@@ -148,6 +149,11 @@ const axxGoListingSchema = new mongoose.Schema(
   {
     timestamps: true,
   }
+);
+
+addPublicListingId(
+  axxGoListingSchema,
+  (listing) => AXXGO_CATEGORY_PREFIXES[listing.category]
 );
 
 // Indexes for optimal search and filtering

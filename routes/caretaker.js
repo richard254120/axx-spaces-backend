@@ -87,6 +87,7 @@ router.post("/invite", protect, authorize("landlord"), async (req, res) => {
       message: "Caretaker added successfully",
       caretaker: {
         id: caretaker._id,
+        axxUserId: caretaker.axxUserId,
         name: caretaker.name,
         email: caretaker.email,
         phone: caretaker.phone,

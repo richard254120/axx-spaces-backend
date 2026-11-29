@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { addPublicListingId, LISTING_PREFIXES } from "../utils/publicIds.js";
 
 const agencySchema = new mongoose.Schema(
   {
@@ -62,6 +63,8 @@ const agencySchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+addPublicListingId(agencySchema, LISTING_PREFIXES.agents);
 
 // Index for efficient queries
 agencySchema.index({ admin: 1 });

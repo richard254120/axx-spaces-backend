@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { addPublicListingId, LISTING_PREFIXES } from "../utils/publicIds.js";
 
 const materialSchema = new mongoose.Schema(
   {
@@ -146,6 +147,8 @@ const materialSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+addPublicListingId(materialSchema, LISTING_PREFIXES.quickSales);
 
 materialSchema.index({ category: 1, county: 1, status: 1 });
 materialSchema.index({ seller: 1 });

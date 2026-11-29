@@ -5,8 +5,7 @@ import crypto from "crypto";
 import User from "../models/User.js";
 import { protect as auth } from "../middleware/auth.js";
 import { formatUserResponse } from "../utils/formatUser.js";
-import { Resend } from "resend";
-import { sendMoverRegistrationEmail, sendSellerRegistrationEmail, sendLandlordRegistrationEmail, sendTourismApprovalEmail, sendMoverApprovalEmail, sendWelcomeEmail, sendVerificationEmail } from "../utils/email.js";
+import { sendMoverRegistrationEmail, sendSellerRegistrationEmail, sendLandlordRegistrationEmail, sendTourismApprovalEmail, sendMoverApprovalEmail, sendWelcomeEmail, sendVerificationEmail, sendPasswordResetEmail } from "../utils/email.js";
 import security from "../middleware/enhancedSecurity.js";
 import upload from "../config/multer.js";
 import { skipsEmailVerification } from "../utils/verificationPolicy.js";
@@ -31,16 +30,6 @@ export function isValidEmail(email) {
   if (!tld || tld.length < 2) return false;
   return true;
 }
-
-// ── Initialize Resend only if API key is available
-let resend = null;
-if (process.env.RESEND_API_KEY) {
-  resend = new Resend(process.env.RESEND_API_KEY);
-}
-
-// ── Single source of truth for the sender address.
-//    Always reads from env — no "onboarding@resend.dev" fallback.
-const FROM_EMAIL = process.env.RESEND_FROM_EMAIL ? `AxxSpace <${process.env.RESEND_FROM_EMAIL}>` : "Axxspace <admin@axxspace.com>";
 
 // Minimum gap between two verification emails sent to the same account.
 // This stops the resend endpoint from being used to flood an inbox.
@@ -527,12 +516,16 @@ router.get("/me", auth, async (req, res) => {
 router.post("/forgot-password", security.passwordResetLimiter, async (req, res) => {
   try {
     const { email, role, platform } = req.body;
+    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
 
-    if (!email) {
+    if (!normalizedEmail) {
       return res.status(400).json({ error: "Email is required" });
     }
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ error: "Please enter a valid email address" });
+    }
 
-    let query = { email };
+    const query = { email: normalizedEmail };
     if (role) {
       query.role = role;
     }
@@ -552,14 +545,8 @@ router.post("/forgot-password", security.passwordResetLimiter, async (req, res) 
       ? `axxlandlordportal://reset-password/${resetToken}`
       : `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
 
-    console.log(" Sending password reset email:");
-    console.log("  From:", FROM_EMAIL);
-    console.log("  To:", email);
-    console.log("  Reset URL:", resetUrl);
-
-    const sendResult = await resend.emails.send({
-      from: FROM_EMAIL,
-      to: email,
+    await sendPasswordResetEmail({
+      to: normalizedEmail,
       subject: " Reset Your Axx Spaces Password",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -588,21 +575,12 @@ router.post("/forgot-password", security.passwordResetLimiter, async (req, res) 
       `,
     });
 
-    // Check for Resend API errors
-    if (sendResult.error) {
-      console.error(" Resend API error:", sendResult.error);
-      throw new Error(sendResult.error.message || "Failed to send email via Resend");
-    }
-
-    // Log Resend's response so you can see exactly what happened
-    console.log(" Resend response:", JSON.stringify(sendResult, null, 2));
-    console.log(` Password reset email sent to: ${email}`);
+    console.log(` Password reset email sent to: ${normalizedEmail}`);
 
     res.json({ message: " If that email exists, a reset link has been sent." });
 
   } catch (err) {
     console.error(" Forgot password error:", err);
-    console.error(" Resend error details:", err?.response?.data || err?.message);
     res.status(500).json({ error: "Failed to send reset email" });
   }
 });

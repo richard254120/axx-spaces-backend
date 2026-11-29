@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { addPublicListingId, LISTING_PREFIXES } from "../utils/publicIds.js";
 
 const roomTypeSchema = new mongoose.Schema(
   {
@@ -105,6 +106,8 @@ const tourismListingSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+addPublicListingId(tourismListingSchema, LISTING_PREFIXES.tourism);
 
 tourismListingSchema.index({ status: 1, category: 1, county: 1, price: 1 });
 tourismListingSchema.index({ isFeatured: 1, status: 1 });

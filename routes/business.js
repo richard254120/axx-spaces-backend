@@ -79,7 +79,7 @@ router.post("/", auth, async (req, res) => {
 
     // Send email notification to admin
     if (business.isFirstUpload) {
-      const owner = req.user ? await User.findById(req.user.id).select("name email phone") : null;
+      const owner = req.user ? await User.findById(req.user.id).select("name email phone axxUserId") : null;
       await sendBusinessRegistrationEmail(business, owner);
     }
 
@@ -186,7 +186,7 @@ router.get("/", async (req, res) => {
     }
 
     const businesses = await Business.find(filter)
-      .populate("owner", "name email phone")
+      .populate("owner", "name email phone axxUserId")
       .sort(sortOption);
 
     console.log("Businesses found:", businesses.length);
@@ -226,7 +226,7 @@ router.get("/", async (req, res) => {
 router.get("/my", auth, async (req, res) => {
   try {
     const businesses = await Business.find({ owner: req.user.id })
-      .populate("owner", "name email phone")
+      .populate("owner", "name email phone axxUserId")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, businesses });
@@ -294,8 +294,8 @@ router.get("/compare", async (req, res) => {
       _id: { $in: businessIds },
       status: "approved",
     })
-      .populate("owner", "name email phone")
-      .select("name description categories location contact rating reviewCount priceRange employeeCount yearEstablished verificationBadges images socialMedia featured");
+      .populate("owner", "name email phone axxUserId")
+      .select("listingId name description categories location contact rating reviewCount priceRange employeeCount yearEstablished verificationBadges images socialMedia featured");
 
     // Preserve the order the client sent so the comparison columns line up.
     const orderMap = new Map(businessIds.map((id, i) => [id, i]));
@@ -316,7 +316,7 @@ router.get("/compare", async (req, res) => {
 router.get("/:id", async (req, res) => {
   try {
     const business = await Business.findById(req.params.id)
-      .populate("owner", "name email phone")
+      .populate("owner", "name email phone axxUserId")
       .populate("verificationBadges.verifiedBy", "name");
 
     if (!business) {
@@ -494,7 +494,7 @@ router.get("/admin/pending", auth, async (req, res) => {
     }
 
     const businesses = await Business.find({ status: "pending" })
-      .populate("owner", "name email phone")
+      .populate("owner", "name email phone axxUserId")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, businesses });
@@ -511,7 +511,7 @@ router.get("/admin/approved", auth, async (req, res) => {
     }
 
     const businesses = await Business.find({ status: "approved" })
-      .populate("owner", "name email phone")
+      .populate("owner", "name email phone axxUserId")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, businesses });
@@ -528,7 +528,7 @@ router.get("/admin/rejected", auth, async (req, res) => {
     }
 
     const businesses = await Business.find({ status: "rejected" })
-      .populate("owner", "name email phone")
+      .populate("owner", "name email phone axxUserId")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, businesses });

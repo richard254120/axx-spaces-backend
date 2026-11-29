@@ -125,7 +125,7 @@ export const getApprovedMaterials = async (req, res) => {
     );
 
     const materials = await Material.find(filter)
-      .populate("seller", "name phone isApproved verificationBadges")
+      .populate("seller", "name phone isApproved verificationBadges axxUserId")
       .sort({ createdAt: -1 })
       .limit(limit ? parseInt(limit) : 50);
 
@@ -150,7 +150,7 @@ export const getMyMaterials = async (req, res) => {
 export const getMaterialById = async (req, res) => {
   try {
     const material = await Material.findById(req.params.id)
-      .populate("seller", "name phone email isApproved verificationBadges");
+      .populate("seller", "name phone email isApproved verificationBadges axxUserId");
 
     if (!material) return res.status(404).json({ error: "Material not found" });
 

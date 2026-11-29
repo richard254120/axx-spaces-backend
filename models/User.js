@@ -1,4 +1,10 @@
 import mongoose from "mongoose";
+import {
+  generateListingId,
+  generateUserId,
+  LISTING_PREFIXES,
+  USER_ID_PATTERN,
+} from "../utils/publicIds.js";
 
 const userSchema = new mongoose.Schema(
   {
@@ -37,6 +43,20 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: ["member", "provider", "pending_provider", "user", "mover", "admin", "landlord", "seller", "team", "caretaker", "host", "agent", "agency_admin", "guest", "business"],
       default: "member",
+    },
+    axxUserId: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      immutable: true,
+      match: [USER_ID_PATTERN, "Invalid AxxSpace user ID format"],
+    },
+    agentListingId: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      immutable: true,
+      match: [/^8AG[0-9]{5}$/, "Invalid agent listing ID format"],
     },
     landlordType: {
       type: String,
@@ -489,6 +509,23 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+userSchema.index({ axxUserId: 1 }, { unique: true, sparse: true });
+userSchema.index({ agentListingId: 1 }, { unique: true, sparse: true });
+
+userSchema.pre("save", async function () {
+  if (this.isNew || !this.axxUserId) {
+    const allocation = await generateUserId(this.role);
+    this.axxUserId = allocation.id;
+  }
+  if (
+    ["agent", "agency_admin"].includes(this.role) &&
+    (this.isNew || !this.agentListingId)
+  ) {
+    const allocation = await generateListingId(LISTING_PREFIXES.agents);
+    this.agentListingId = allocation.id;
+  }
+});
 
 const User = mongoose.models.User || mongoose.model("User", userSchema, "users");
 export default User;

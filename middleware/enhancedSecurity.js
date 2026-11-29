@@ -520,6 +520,17 @@ const userAgentFilter = (req, res, next) => {
 // ─────────────────────────────────────────────
 // 14. APPLY ALL SECURITY MIDDLEWARE TO APP
 // ─────────────────────────────────────────────
+function applyBodySecurity(app) {
+  app.use(mongoSanitize({
+    replaceWith: '_',
+    allowDots: true,
+    onSanitizeError: (req) => {
+      securityLogger.warn('[NOSQL-SANITIZE] Dangerous key stripped', { ip: getClientIP(req), path: req.path });
+    },
+  }));
+  app.use(hpp());
+}
+
 function applyTo(app) {
   app.use(requestId);               // ① Trace ID on every request
   app.use(cookieParser());          // ② Parse cookies (needed for CSRF double-submit)
@@ -531,14 +542,6 @@ function applyTo(app) {
   app.use(ipBlocker);               // ⑧ Block flagged IPs
   app.use(requestSizeLimiter);      // ⑨ Reject oversized requests
   app.use(enhancedRateLimit);       // ⑩ Global rate limit
-  app.use(mongoSanitize({           // ⑪ NoSQL injection sanitization
-    replaceWith: '_',
-    allowDots: true,                //    allow dot-notation keys (Mongoose uses them)
-    onSanitizeError: (req) => {
-      securityLogger.warn('[NOSQL-SANITIZE] Dangerous key stripped', { ip: getClientIP(req), path: req.path });
-    },
-  }));
-  app.use(hpp());                   // ⑫ HTTP parameter pollution prevention
   app.use(validateInput);           // ⑬ XSS pattern-based input check
   app.use(auditLogger);             // ⑭ Structured security audit log
 
@@ -557,6 +560,7 @@ function applyTo(app) {
 // ─────────────────────────────────────────────
 export default {
   applyTo,
+  applyBodySecurity,
   // Rate limiters (used directly on routes)
   generalLimiter:            enhancedRateLimit,
   authLimiter,

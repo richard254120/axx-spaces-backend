@@ -151,6 +151,7 @@ router.post(["/", "/create"], auth, requireRole("landlord", "agent", "host", "ad
       message: " Property uploaded successfully! Pending admin approval.",
       property: {
         _id: property._id,
+        listingId: property.listingId,
         title: property.title,
         status: property.status,
         createdAt: property.createdAt,
@@ -259,7 +260,8 @@ router.get("/", async (req, res) => {
     }
 
     const properties = await Property.find(query)
-      .populate("owner", "name phone email verificationBadges")
+      .populate("owner", "name phone email verificationBadges axxUserId")
+      .populate("assignedAgent", "name phone agentProfile axxUserId agentListingId")
       .sort({ isFeatured: -1, createdAt: -1 })   // featured pins always first
       .limit(cap);
 
@@ -283,8 +285,8 @@ router.get("/", async (req, res) => {
 router.get("/:id", optionalAuth, trackPropertyView, async (req, res) => {
   try {
     const property = await Property.findById(req.params.id)
-      .populate("owner", "name phone email")
-      .populate("assignedAgent", "name agentProfile");
+      .populate("owner", "name phone email axxUserId")
+      .populate("assignedAgent", "name phone agentProfile axxUserId agentListingId");
 
     if (!property) return res.status(404).json({ error: " Property not found" });
 
@@ -548,7 +550,8 @@ router.get("/admin/pending", auth, async (req, res) => {
       return res.status(403).json({ error: " Access denied. Admin only." });
     }
     const properties = await Property.find({ status: "pending" })
-      .populate("owner", "name phone email")
+      .populate("owner", "name phone email axxUserId")
+      .populate("assignedAgent", "name phone agentProfile axxUserId agentListingId")
       .sort("-createdAt");
     res.json(properties);
   } catch (error) {

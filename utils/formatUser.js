@@ -10,6 +10,11 @@ export function formatUserResponse(user) {
     phone: obj.phone,
     isWhatsAppNumber: obj.isWhatsAppNumber ?? true,
     role: obj.role,
+    axxUserId: obj.axxUserId,
+    agentListingId: obj.agentListingId,
+    agentProfile: obj.agentProfile?.agencyId
+      ? { agencyId: obj.agentProfile.agencyId }
+      : undefined,
     landlordType: obj.landlordType || "general",
     profileImage: obj.profileImage || "",
     isApproved: obj.isApproved,

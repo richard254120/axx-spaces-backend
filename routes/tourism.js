@@ -65,10 +65,33 @@ router.patch("/:id", auth, async (req, res) => {
     if (req.user.role !== "admin") {
       return res.status(403).json({ error: " Access denied. Admin only." });
     }
+    if (
+      !req.body ||
+      typeof req.body !== "object" ||
+      Array.isArray(req.body) ||
+      Object.keys(req.body).some((key) => key.startsWith("$"))
+    ) {
+      return res.status(400).json({ error: "Invalid tourism update payload" });
+    }
+
+    const editableFields = [
+      "name", "category", "description", "location", "county", "town", "address",
+      "mapLink", "coordinates", "price", "weekendPrice", "peakPrice", "amenities",
+      "roomTypes", "policies", "bookingUrl", "manager", "advertisingPackage", "color",
+      "tag", "shortDesc", "images", "videos", "status", "isFeatured", "verificationBadges",
+    ];
+    const update = {};
+    editableFields.forEach((field) => {
+      if (Object.hasOwn(req.body, field)) update[field] = req.body[field];
+    });
+    if (Object.keys(update).length === 0) {
+      return res.status(400).json({ error: "No editable tourism fields supplied" });
+    }
+
     const TourismListing = (await import("../models/TourismListing.js")).default;
     const tourism = await TourismListing.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      update,
       { new: true, runValidators: true }
     );
     if (!tourism) return res.status(404).json({ error: " Tourism listing not found" });

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { addPublicListingId, LISTING_PREFIXES } from "../utils/publicIds.js";
 
 const propertySchema = new mongoose.Schema(
   {
@@ -188,6 +189,8 @@ const propertySchema = new mongoose.Schema(
 
 //  Public listings are queried by status + transaction type, newest first
 propertySchema.index({ status: 1, listingType: 1, createdAt: -1 });
+
+addPublicListingId(propertySchema, LISTING_PREFIXES.rentals);
 
 //  Keep availableUnits accurate & auto-unfeature expired promotions
 propertySchema.pre("save", function (next) {

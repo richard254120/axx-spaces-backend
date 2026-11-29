@@ -177,6 +177,7 @@ router.post("/", auth, hostOnly, uploadAccommodationMedia, async (req, res) => {
       message: "Accommodation created successfully! Pending admin approval.",
       accommodation: {
         _id: accommodation._id,
+        listingId: accommodation.listingId,
         name: accommodation.name,
         status: accommodation.status,
         videos: accommodation.videos,
@@ -208,7 +209,8 @@ router.get("/admin/pending", auth, adminOnly, async (req, res) => {
     }
 
     const accommodations = await Accommodation.find(query)
-      .populate("owner", "name phone email verificationBadges")
+      .populate("owner", "name phone email verificationBadges axxUserId")
+      .populate("assignedAgent", "name phone agentProfile axxUserId agentListingId")
       .sort({ createdAt: -1 });
 
     // Get images for each accommodation
@@ -349,7 +351,8 @@ router.get("/", async (req, res) => {
     );
 
     const accommodations = await Accommodation.find(query)
-      .populate("owner", "name phone email verificationBadges")
+      .populate("owner", "name phone email verificationBadges axxUserId")
+      .populate("assignedAgent", "name phone agentProfile axxUserId agentListingId")
       .sort({ isHomeFeature: -1, isFeatured: -1, createdAt: -1 })
       .limit(cap);
 
@@ -415,6 +418,7 @@ router.get("/owner/profile", auth, async (req, res) => {
       stats,
       listings: accommodations.map(a => ({
         id: a._id,
+        listingId: a.listingId,
         name: a.name,
         category: a.type,
         location: a.address,
@@ -524,8 +528,8 @@ router.get("/my-accommodations/all", auth, async (req, res) => {
 router.get("/:id", optionalAuth, async (req, res) => {
   try {
     const accommodation = await Accommodation.findById(req.params.id)
-      .populate("owner", "name phone email verificationBadges")
-      .populate("assignedAgent", "name agentProfile");
+      .populate("owner", "name phone email verificationBadges axxUserId")
+      .populate("assignedAgent", "name phone agentProfile axxUserId agentListingId");
 
     if (!accommodation) return res.status(404).json({ error: "Accommodation not found" });
 

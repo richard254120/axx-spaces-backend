@@ -32,10 +32,33 @@ router.patch("/:id", auth, async (req, res) => {
     if (req.user.role !== "admin") {
       return res.status(403).json({ error: " Access denied. Admin only." });
     }
+    if (
+      !req.body ||
+      typeof req.body !== "object" ||
+      Array.isArray(req.body) ||
+      Object.keys(req.body).some((key) => key.startsWith("$"))
+    ) {
+      return res.status(400).json({ error: "Invalid material update payload" });
+    }
+
+    const editableFields = [
+      "title", "description", "category", "subcategory", "price", "quantity",
+      "condition", "images", "location", "county", "lat", "lng", "sellerName",
+      "sellerPhone", "status", "isVerified", "isFeatured", "promotionTier",
+      "promotionStartDate", "promotionEndDate", "verificationBadges",
+    ];
+    const update = {};
+    editableFields.forEach((field) => {
+      if (Object.hasOwn(req.body, field)) update[field] = req.body[field];
+    });
+    if (Object.keys(update).length === 0) {
+      return res.status(400).json({ error: "No editable material fields supplied" });
+    }
+
     const Material = (await import("../models/Material.js")).default;
     const material = await Material.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      update,
       { new: true, runValidators: true }
     );
     if (!material) return res.status(404).json({ error: " Material not found" });
