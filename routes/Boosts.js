@@ -19,7 +19,7 @@ const modelFor = (type) => {
 router.get("/pending", verifyToken, requireAdmin, async (req, res) => {
     try {
         const boosts = await Boost.find({ status: "pending" })
-            .populate("user", "name phone email")
+            .populate("user", "name phone email axxUserId")
             .populate("listing")
             .sort({ createdAt: -1 });
         res.json(boosts);
@@ -32,7 +32,7 @@ router.get("/pending", verifyToken, requireAdmin, async (req, res) => {
 router.get("/all", verifyToken, requireAdmin, async (req, res) => {
     try {
         const boosts = await Boost.find()
-            .populate("user", "name phone email")
+            .populate("user", "name phone email axxUserId")
             .populate("listing")
             .sort({ createdAt: -1 })
             .limit(200);

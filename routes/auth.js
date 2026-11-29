@@ -122,7 +122,7 @@ router.post("/register-member", async (req, res) => {
     return res.status(201).json({
       message: "Welcome to AxxSpace! Your community account is ready.",
       token,
-      user: formatUserResponse(newUser),
+      user: formatUserResponse(newUser, { includeAxxUserId: true }),
     });
   } catch (err) {
     console.error("Member registration error:", err);
@@ -276,7 +276,7 @@ router.post("/register", upload.array("workPhotos", 10), async (req, res) => {
       return res.status(201).json({
         message: "Welcome to AxxSpace! Your account is ready.",
         token,
-        user: formatUserResponse(newUser),
+        user: formatUserResponse(newUser, { includeAxxUserId: true }),
       });
     }
 
@@ -310,7 +310,7 @@ router.post("/login", security.authLimiter, async (req, res) => {
 
     if (requestedRole) {
       const allowed = PORTAL_ALLOWED_ROLES[requestedRole] || [requestedRole];
-      const candidates = await User.find({ email: normalizedEmail }).select("+password +failedLoginAttempts +loginAttemptWindowStart +lockoutUntil");
+      const candidates = await User.find({ email: normalizedEmail }).select("+axxUserId +password +failedLoginAttempts +loginAttemptWindowStart +lockoutUntil");
       if (!candidates.length) {
         // Constant-time delay to prevent timing-based email enumeration
         await bcrypt.hash("dummy", 12);
@@ -372,9 +372,9 @@ router.post("/login", security.authLimiter, async (req, res) => {
       }
     } else {
       // Role-less sign-in (kept for compatibility): admin/team first, then any.
-      user = await User.findOne({ email: normalizedEmail, role: { $in: ["admin", "team"] } }).select("+password +failedLoginAttempts +loginAttemptWindowStart +lockoutUntil");
+      user = await User.findOne({ email: normalizedEmail, role: { $in: ["admin", "team"] } }).select("+axxUserId +password +failedLoginAttempts +loginAttemptWindowStart +lockoutUntil");
       if (!user) {
-        user = await User.findOne({ email: normalizedEmail }).select("+password +failedLoginAttempts +loginAttemptWindowStart +lockoutUntil");
+        user = await User.findOne({ email: normalizedEmail }).select("+axxUserId +password +failedLoginAttempts +loginAttemptWindowStart +lockoutUntil");
       }
       if (!user) {
         await bcrypt.hash("dummy", 12); // constant-time guard
@@ -449,7 +449,7 @@ router.post("/login", security.authLimiter, async (req, res) => {
 
     res.json({
       token,
-      user: formatUserResponse(user),
+      user: formatUserResponse(user, { includeAxxUserId: true }),
     });
 
   } catch (err) {
@@ -471,7 +471,7 @@ router.post("/guest-signin", async (req, res) => {
     }
 
     // Check if a guest user already exists with this email and phone
-    let user = await User.findOne({ email, phone, role: "guest" }).select("+password");
+    let user = await User.findOne({ email, phone, role: "guest" }).select("+axxUserId +password");
     if (!user) {
       // Generate a simple 6‑digit numeric password
       const rawPassword = Math.floor(100000 + Math.random() * 900000).toString();
@@ -490,7 +490,7 @@ router.post("/guest-signin", async (req, res) => {
     const token = signSessionToken(user);
     res.status(200).json({
       token,
-      user: formatUserResponse(user),
+      user: formatUserResponse(user, { includeAxxUserId: true }),
       role: "guest",
     });
   } catch (err) {
@@ -505,7 +505,7 @@ router.get("/me", auth, async (req, res) => {
     if (!req.user) {
       return res.status(404).json({ error: "User not found" });
     }
-    res.json({ user: formatUserResponse(req.user) });
+    res.json({ user: formatUserResponse(req.user, { includeAxxUserId: true }) });
   } catch (err) {
     console.error(" Profile fetch error:", err);
     res.status(500).json({ error: "Failed to fetch user profile" });
@@ -775,10 +775,10 @@ router.post("/google", async (req, res) => {
     const targetRole = role || "member";
 
     // 1. Check if user exists by googleId (any role)
-    let user = await User.findOne({ googleId });
+    let user = await User.findOne({ googleId }).select("+axxUserId");
     if (!user) {
       // 2. Check if user exists with this email
-      user = await User.findOne({ email });
+      user = await User.findOne({ email }).select("+axxUserId");
     }
 
     if (user) {
@@ -803,7 +803,7 @@ router.post("/google", async (req, res) => {
       const isPlaceholderPhone = !user.phone || user.phone.startsWith("google-");
       return res.json({
         token,
-        user: formatUserResponse(user),
+        user: formatUserResponse(user, { includeAxxUserId: true }),
         requiresPhone: isPlaceholderPhone,
         isNewMember: false,
       });
@@ -831,7 +831,7 @@ router.post("/google", async (req, res) => {
 
     res.status(201).json({
       token,
-      user: formatUserResponse(newUser),
+      user: formatUserResponse(newUser, { includeAxxUserId: true }),
       requiresPhone: true,
       isNewMember: true,
     });
@@ -871,7 +871,7 @@ router.patch("/update-phone", auth, async (req, res) => {
       return res.status(409).json({ error: "This phone number is already registered to another account" });
     }
 
-    const user = await User.findById(req.user._id);
+    const user = await User.findById(req.user._id).select("+axxUserId");
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
@@ -889,7 +889,7 @@ router.patch("/update-phone", auth, async (req, res) => {
     res.json({
       success: true,
       message: "Phone number updated successfully",
-      user: formatUserResponse(user),
+      user: formatUserResponse(user, { includeAxxUserId: true }),
     });
   } catch (err) {
     console.error("Update phone error:", err);
@@ -907,7 +907,7 @@ router.patch("/:id/approve-tourism-provider", auth, async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.params.id,
       { isApproved: approve },
-      { new: true }
+      { new: true, select: "+axxUserId" }
     );
     if (!user) return res.status(404).json({ error: "User not found" });
     if (approve) {
@@ -930,7 +930,7 @@ router.patch("/:id/approve-mover", auth, async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.params.id,
       { isApproved: approve },
-      { new: true }
+      { new: true, select: "+axxUserId" }
     );
     if (!user) return res.status(404).json({ error: "User not found" });
     if (approve) {

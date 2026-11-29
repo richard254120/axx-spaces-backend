@@ -60,6 +60,7 @@ import userRoutes from "./routes/users.js";
 import memberRoutes from "./routes/members.js";
 import conversationRoutes from "./routes/conversations.js";
 import axxgoRoutes from "./routes/axxgo.js";
+import searchRoutes from "./routes/search.js";
 import securityRoutes from "./routes/security.js";
 
 dotenv.config();
@@ -225,6 +226,7 @@ app.use("/api/members", security.apiLimiter, memberRoutes);
 app.use("/api/conversations", security.apiLimiter, conversationRoutes);
 app.use("/api/axxjunks", security.apiLimiter, axxgoRoutes);
 app.use("/api/axxgo", security.apiLimiter, axxgoRoutes);
+app.use("/api/search", security.apiLimiter, searchRoutes);
 app.use("/api/security", securityRoutes);
 
 // ====================== STATIC FILE SERVING ======================

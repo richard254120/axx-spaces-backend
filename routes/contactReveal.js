@@ -23,7 +23,8 @@ const resolveUser = async (req) => {
   if (!token) return null;
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
-    return await User.findById(decoded.userId).select("-password");
+    return await User.findById(decoded.userId)
+      .select("_id name email phone role isBanned");
   } catch {
     return null;
   }

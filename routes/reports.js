@@ -66,7 +66,7 @@ router.get("/", auth, adminOnly, async (req, res) => {
     }
 
     const reports = await AgentReport.find(filter)
-      .populate("agent", "name email phone agentProfile")
+      .populate("agent", "name email phone agentProfile axxUserId agentListingId")
       .populate("rental", "title location")
       .sort({ createdAt: -1 });
 

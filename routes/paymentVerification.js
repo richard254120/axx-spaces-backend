@@ -77,7 +77,7 @@ router.get("/pending", auth, async (req, res) => {
     }
 
     const pendingVerifications = await PaymentVerification.find({ status: "pending" })
-      .populate("user", "name email phone")
+      .populate("user", "name email phone axxUserId")
       .populate("propertyId", "title location county")
       .populate("tourismPropertyId", "name location county")
       .sort({ createdAt: -1 });

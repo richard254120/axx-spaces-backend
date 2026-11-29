@@ -13,17 +13,17 @@ function parseJsonField(value, fallback) {
 }
 
 export async function getUserProfile(userId) {
-  const user = await User.findById(userId);
+  const user = await User.findById(userId).select("+axxUserId");
   if (!user) {
     const err = new Error("User not found");
     err.status = 404;
     throw err;
   }
-  return formatUserResponse(user);
+  return formatUserResponse(user, { includeAxxUserId: true });
 }
 
 export async function updateUserProfile(userId, body, avatarFile) {
-  const user = await User.findById(userId);
+  const user = await User.findById(userId).select("+axxUserId");
   if (!user) {
     const err = new Error("User not found");
     err.status = 404;
@@ -59,7 +59,7 @@ export async function updateUserProfile(userId, body, avatarFile) {
   }
 
   await user.save();
-  return formatUserResponse(user);
+  return formatUserResponse(user, { includeAxxUserId: true });
 }
 
 export async function changeUserPassword(userId, currentPassword, newPassword) {
@@ -89,7 +89,7 @@ export async function changeUserPassword(userId, currentPassword, newPassword) {
 }
 
 export async function changeUserEmail(userId, newEmail, password) {
-  const user = await User.findById(userId).select("+password");
+  const user = await User.findById(userId).select("+axxUserId +password");
   if (!user) {
     const err = new Error("User not found");
     err.status = 404;
@@ -113,5 +113,5 @@ export async function changeUserEmail(userId, newEmail, password) {
   user.email = newEmail.trim().toLowerCase();
   user.isEmailVerified = false;
   await user.save();
-  return formatUserResponse(user);
+  return formatUserResponse(user, { includeAxxUserId: true });
 }

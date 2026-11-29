@@ -246,7 +246,7 @@ router.get("/admin/pending", auth, async (req, res) => {
 
     const reviews = await BusinessReview.find({ status: "pending" })
       .populate("business", "name")
-      .populate("user", "name email")
+      .populate("user", "name email axxUserId")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, reviews });

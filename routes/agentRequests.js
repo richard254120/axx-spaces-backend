@@ -9,7 +9,7 @@ const router = express.Router();
 router.get("/", auth, agentOnly, async (req, res) => {
   try {
     const requests = await AgentRequest.find({ agent: req.user._id })
-      .populate("provider", "name email phone profileImage axxUserId")
+      .populate("provider", "name email phone profileImage")
       .sort({ requestedAt: -1 });
 
     res.json(requests);
@@ -28,7 +28,7 @@ router.get("/provider", auth, async (req, res) => {
     }
 
     const requests = await AgentRequest.find({ provider: req.user._id })
-      .populate("agent", "name email phone profileImage agentProfile axxUserId agentListingId")
+      .populate("agent", "name email phone profileImage agentProfile agentListingId")
       .sort({ requestedAt: -1 });
 
     res.json(requests);
@@ -74,7 +74,7 @@ router.post("/send", auth, agentOnly, async (req, res) => {
       status: "pending",
     });
 
-    await request.populate("provider", "name email phone axxUserId");
+    await request.populate("provider", "name email phone");
 
     res.status(201).json(request);
   } catch (error) {
@@ -109,7 +109,7 @@ router.put("/:requestId/accept", auth, async (req, res) => {
     request.respondedAt = Date.now();
     await request.save();
 
-    await request.populate("agent", "name email phone axxUserId agentListingId");
+    await request.populate("agent", "name email phone agentListingId");
 
     res.json(request);
   } catch (error) {
@@ -146,7 +146,7 @@ router.put("/:requestId/reject", auth, async (req, res) => {
     request.respondedAt = Date.now();
     await request.save();
 
-    await request.populate("agent", "name email phone axxUserId agentListingId");
+    await request.populate("agent", "name email phone agentListingId");
 
     res.json(request);
   } catch (error) {
@@ -167,7 +167,7 @@ router.get("/providers", auth, agentOnly, async (req, res) => {
       _id: { $in: activeOwnerIds },
       role: { $in: ["host", "landlord"] } 
     })
-      .select("name email phone profileImage agentProfile landlordType role county axxUserId")
+      .select("name email phone profileImage agentProfile landlordType role county")
       .sort({ name: 1 })
       .lean();
 

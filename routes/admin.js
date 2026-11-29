@@ -21,7 +21,7 @@ router.get("/pending", protect, adminOnly, async (req, res) => {
       Property.find({ status: "pending" }).populate("owner", "name email phone axxUserId").populate("assignedAgent", "name agentProfile axxUserId agentListingId").sort({ createdAt: -1 }),
       Material.find({ status: "pending" }).populate("seller", "name email phone axxUserId").sort({ createdAt: -1 }),
       TourismListing.find({ status: "pending" }).populate("owner", "name email phone axxUserId").sort({ createdAt: -1 }),
-      User.find({ role: "mover", status: "pending" }).sort({ createdAt: -1 }),
+      User.find({ role: "mover", status: "pending" }).select("+axxUserId").sort({ createdAt: -1 }),
       SellerVerification.find({ status: "pending" }).populate("seller", "name email phone axxUserId").sort({ createdAt: -1 }),
       Business.find({ status: "pending" }).populate("owner", "name email phone axxUserId").sort({ createdAt: -1 }),
       Accommodation.find({ status: { $in: ["pending_review", "pending"] } }).populate("owner", "name email phone axxUserId").populate("assignedAgent", "name agentProfile axxUserId agentListingId").sort({ createdAt: -1 }),
@@ -84,6 +84,7 @@ router.get("/all", protect, adminOnly, async (req, res) => {
         break;
       case "movers":
         data = await User.find({ role: "mover", ...(status ? { status } : {}) })
+          .select("+axxUserId")
           .sort({ createdAt: -1 });
         break;
       case "sellers":
@@ -154,7 +155,7 @@ router.patch("/properties/:id/approve", protect, adminOnly, async (req, res) => 
       req.params.id,
       { status: "approved" },
       { new: true }
-    ).populate("owner", "email");
+    ).populate("owner", "email axxUserId");
 
     if (!property) return res.status(404).json({ error: " Property not found" });
 
@@ -191,7 +192,7 @@ router.patch("/materials/:id/approve", protect, adminOnly, async (req, res) => {
       req.params.id,
       { status: "active", isVerified: true },
       { new: true }
-    ).populate("seller", "email");
+    ).populate("seller", "email axxUserId");
 
     if (!material) return res.status(404).json({ error: " Material not found" });
 
@@ -228,7 +229,7 @@ router.patch("/tourism/:id/approve", protect, adminOnly, async (req, res) => {
       req.params.id,
       { status: "approved" },
       { new: true }
-    ).populate("owner", "email");
+    ).populate("owner", "email axxUserId");
 
     if (!tourism) return res.status(404).json({ error: " Tourism listing not found" });
 
@@ -265,7 +266,7 @@ router.patch("/accommodations/:id/approve", protect, adminOnly, async (req, res)
       req.params.id,
       { status: "active" },
       { new: true }
-    ).populate("owner", "name email phone");
+    ).populate("owner", "name email phone axxUserId");
 
     if (!accommodation) return res.status(404).json({ error: " Accommodation not found" });
 
@@ -300,7 +301,7 @@ router.patch("/movers/:id/approve", protect, adminOnly, async (req, res) => {
     const mover = await User.findByIdAndUpdate(
       req.params.id,
       { isApproved: true, status: "approved" },
-      { new: true }
+      { new: true, select: "+axxUserId" }
     );
 
     if (!mover) return res.status(404).json({ error: " Mover not found" });
@@ -319,7 +320,7 @@ router.patch("/movers/:id/reject", protect, adminOnly, async (req, res) => {
     const mover = await User.findByIdAndUpdate(
       req.params.id,
       { isApproved: false, status: "rejected" },
-      { new: true }
+      { new: true, select: "+axxUserId" }
     );
 
     if (!mover) return res.status(404).json({ error: " Mover not found" });
@@ -338,7 +339,7 @@ router.patch("/sellers/:id/approve", protect, adminOnly, async (req, res) => {
       req.params.id,
       { status: "verified", verifiedAt: new Date() },
       { new: true }
-    ).populate("seller", "email");
+    ).populate("seller", "email axxUserId");
 
     if (!seller) return res.status(404).json({ error: " Seller verification not found" });
 
@@ -547,7 +548,7 @@ router.get("/users", protect, adminOnly, async (req, res) => {
     if (status) filter.status = status;
 
     const users = await User.find(filter)
-      .select("-password")
+      .select("+axxUserId -password")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, users });
@@ -571,7 +572,7 @@ router.get("/public/users", async (req, res) => {
     }
 
     const users = await User.find(filter)
-      .select("name profileImage role county createdAt phone axxUserId agentListingId")
+      .select("name profileImage role county createdAt phone agentListingId")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, users });
@@ -795,7 +796,7 @@ router.get("/top-viewed", protect, adminOnly, async (req, res) => {
         data = await Property.find()
           .sort({ views: -1 })
           .limit(limitNum)
-          .populate("owner", "name email")
+          .populate("owner", "name email axxUserId")
           .select("title location propertyType views owner createdAt");
         break;
 
@@ -803,7 +804,7 @@ router.get("/top-viewed", protect, adminOnly, async (req, res) => {
         data = await Material.find()
           .sort({ views: -1 })
           .limit(limitNum)
-          .populate("seller", "name email")
+          .populate("seller", "name email axxUserId")
           .select("title category condition views seller createdAt");
         break;
 
@@ -811,7 +812,7 @@ router.get("/top-viewed", protect, adminOnly, async (req, res) => {
         data = await TourismListing.find()
           .sort({ views: -1 })
           .limit(limitNum)
-          .populate("owner", "name email")
+          .populate("owner", "name email axxUserId")
           .select("title category location views owner createdAt");
         break;
 
@@ -863,30 +864,31 @@ router.get("/notifications", protect, adminOnly, async (req, res) => {
       pendingAccommodations,
     ] = await Promise.all([
       Property.find({ status: "pending" })
-        .populate("owner", "name email phone")
+        .populate("owner", "name email phone axxUserId")
         .sort({ createdAt: -1 })
         .limit(20),
       Material.find({ status: "pending" })
-        .populate("seller", "name email phone")
+        .populate("seller", "name email phone axxUserId")
         .sort({ createdAt: -1 })
         .limit(20),
       TourismListing.find({ status: "pending" })
-        .populate("owner", "name email phone")
+        .populate("owner", "name email phone axxUserId")
         .sort({ createdAt: -1 })
         .limit(20),
       User.find({ role: "mover", status: "pending" })
+        .select("+axxUserId")
         .sort({ createdAt: -1 })
         .limit(20),
       SellerVerification.find({ status: "pending" })
-        .populate("seller", "name email phone")
+        .populate("seller", "name email phone axxUserId")
         .sort({ createdAt: -1 })
         .limit(20),
       Business.find({ status: "pending" })
-        .populate("owner", "name email phone")
+        .populate("owner", "name email phone axxUserId")
         .sort({ createdAt: -1 })
         .limit(20),
       Accommodation.find({ status: { $in: ["pending_review", "pending"] } })
-        .populate("owner", "name email phone")
+        .populate("owner", "name email phone axxUserId")
         .sort({ createdAt: -1 })
         .limit(20),
     ]);
@@ -894,7 +896,7 @@ router.get("/notifications", protect, adminOnly, async (req, res) => {
     // Fetch pending announcements from businesses
     const businessesWithPendingAnnouncements = await Business.find({
       "announcements.status": "pending"
-    }).populate("owner", "name email phone");
+    }).populate("owner", "name email phone axxUserId");
 
     const pendingAnnouncements = [];
     businessesWithPendingAnnouncements.forEach(business => {
@@ -1028,7 +1030,7 @@ router.post("/feature-item", protect, adminOnly, async (req, res) => {
         item = await User.findByIdAndUpdate(
           itemId,
           updateData,
-          { new: true }
+          { new: true, select: "+axxUserId" }
         );
         break;
       case "accommodation": {
@@ -1074,41 +1076,42 @@ router.get("/featured-items", protect, adminOnly, async (req, res) => {
 
     if (!itemType || itemType === "properties") {
       const featuredProperties = await Property.find({ isFeatured: true, status: "approved" })
-        .populate("owner", "name email phone")
+        .populate("owner", "name email phone axxUserId")
         .sort({ createdAt: -1 });
       featuredItems.push(...featuredProperties.map(p => ({ ...p.toObject(), itemType: "property" })));
     }
 
     if (!itemType || itemType === "materials") {
       const featuredMaterials = await Material.find({ isFeatured: true, status: "approved" })
-        .populate("seller", "name email phone")
+        .populate("seller", "name email phone axxUserId")
         .sort({ createdAt: -1 });
       featuredItems.push(...featuredMaterials.map(m => ({ ...m.toObject(), itemType: "material" })));
     }
 
     if (!itemType || itemType === "tourism") {
       const featuredTourism = await TourismListing.find({ isFeatured: true, status: "approved" })
-        .populate("owner", "name email phone")
+        .populate("owner", "name email phone axxUserId")
         .sort({ createdAt: -1 });
       featuredItems.push(...featuredTourism.map(t => ({ ...t.toObject(), itemType: "tourism" })));
     }
 
     if (!itemType || itemType === "businesses") {
       const featuredBusinesses = await Business.find({ featured: true, status: "approved" })
-        .populate("owner", "name email phone")
+        .populate("owner", "name email phone axxUserId")
         .sort({ createdAt: -1 });
       featuredItems.push(...featuredBusinesses.map(b => ({ ...b.toObject(), itemType: "business" })));
     }
 
     if (!itemType || itemType === "movers") {
       const featuredMovers = await User.find({ isFeatured: true, role: "mover", status: "approved" })
+        .select("+axxUserId")
         .sort({ createdAt: -1 });
       featuredItems.push(...featuredMovers.map(m => ({ ...m.toObject(), itemType: "mover" })));
     }
 
     if (!itemType || itemType === "accommodations") {
       const featuredAccommodations = await Accommodation.find({ isFeatured: true, status: "active" })
-        .populate("owner", "name email phone")
+        .populate("owner", "name email phone axxUserId")
         .sort({ createdAt: -1 });
       featuredItems.push(...featuredAccommodations.map(a => ({ ...a.toObject(), itemType: "accommodation" })));
     }

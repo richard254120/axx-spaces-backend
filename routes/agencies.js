@@ -69,7 +69,6 @@ router.post("/register", auth, async (req, res) => {
         name: agency.name,
         registrationNumber: agency.registrationNumber,
         admin: adminUser._id,
-        adminAxxUserId: adminUser.axxUserId,
         adminAgentListingId: adminUser.agentListingId,
       },
     });
@@ -154,8 +153,11 @@ router.get("/:agencyId/agents", auth, async (req, res) => {
       return res.status(403).json({ error: "Access denied" });
     }
 
+    const agentProjection = req.user.role === "admin"
+      ? "+axxUserId -password"
+      : "name email phone profileImage role agentListingId agentProfile county isApproved status createdAt updatedAt";
     const agents = await User.find({ _id: { $in: agency.agents }, role: "agent" })
-      .select("-password")
+      .select(agentProjection)
       .sort({ name: 1 });
 
     res.json({

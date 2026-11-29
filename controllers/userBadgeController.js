@@ -21,7 +21,7 @@ export const issueUserBadge = async (req, res) => {
     }
 
     // Find the user
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select("+axxUserId");
 
     if (!user) {
       return res.status(404).json({ error: "User not found" });
@@ -53,7 +53,7 @@ export const issueUserBadge = async (req, res) => {
     await user.save();
 
     // Populate the verifiedBy field
-    await user.populate("verificationBadges.verifiedBy", "name email");
+    await user.populate("verificationBadges.verifiedBy", "name email axxUserId");
 
     res.json({
       success: true,
@@ -72,7 +72,7 @@ export const removeUserBadge = async (req, res) => {
     const { userId, badgeType } = req.body;
 
     // Find the user
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select("+axxUserId");
 
     if (!user) {
       return res.status(404).json({ error: "User not found" });
@@ -140,7 +140,8 @@ export const getAllUserBadges = async (req, res) => {
     }
 
     const users = await User.find(query)
-      .populate("verificationBadges.verifiedBy", "name email")
+      .select("+axxUserId")
+      .populate("verificationBadges.verifiedBy", "name email axxUserId")
       .sort({ createdAt: -1 });
 
     // Filter users that have badges
@@ -205,7 +206,7 @@ export const searchUsers = async (req, res) => {
         { phone: { $regex: query, $options: "i" } },
       ],
     })
-      .select("name email phone role verificationBadges")
+      .select("name email phone role verificationBadges axxUserId")
       .limit(20);
 
     res.json({

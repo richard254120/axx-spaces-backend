@@ -21,7 +21,7 @@ export const protect = async (req, res, next) => {
     });
 
     // Use decoded.userId because JWT is created with userId
-    const user = await User.findById(decoded.userId).select("-password");
+    const user = await User.findById(decoded.userId).select("+axxUserId -password");
 
     if (!user) {
       return res.status(404).json({ error: " User no longer exists." });
@@ -126,7 +126,8 @@ export const optionalAuth = async (req, res, next) => {
     if (!token) return next();
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
-    const user = await User.findById(decoded.userId).select("-password");
+    const user = await User.findById(decoded.userId)
+      .select("_id name email phone role isBanned");
     if (user && !user.isBanned) {
       req.user = user;
       req.userId = decoded.userId;

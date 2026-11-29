@@ -260,8 +260,8 @@ router.get("/", async (req, res) => {
     }
 
     const properties = await Property.find(query)
-      .populate("owner", "name phone email verificationBadges axxUserId")
-      .populate("assignedAgent", "name phone agentProfile axxUserId agentListingId")
+      .populate("owner", "name phone email verificationBadges")
+      .populate("assignedAgent", "name phone agentProfile agentListingId")
       .sort({ isFeatured: -1, createdAt: -1 })   // featured pins always first
       .limit(cap);
 
@@ -285,8 +285,8 @@ router.get("/", async (req, res) => {
 router.get("/:id", optionalAuth, trackPropertyView, async (req, res) => {
   try {
     const property = await Property.findById(req.params.id)
-      .populate("owner", "name phone email axxUserId")
-      .populate("assignedAgent", "name phone agentProfile axxUserId agentListingId");
+      .populate("owner", "name phone email")
+      .populate("assignedAgent", "name phone agentProfile agentListingId");
 
     if (!property) return res.status(404).json({ error: " Property not found" });
 
@@ -573,7 +573,7 @@ router.patch("/:id/status", auth, async (req, res) => {
       req.params.id,
       { status },
       { new: true }
-    ).populate("owner", "email");
+    ).populate("owner", "email axxUserId");
     if (!property) return res.status(404).json({ error: " Property not found" });
     if (status === "approved") {
       await sendPropertyApprovalEmail(property.owner.email, property.title);

@@ -49,7 +49,7 @@ router.patch("/become-provider", auth, requireRole("member"), async (req, res) =
   try {
     const { businessName, county, description, services } = req.body;
 
-    const user = await User.findById(req.user._id);
+    const user = await User.findById(req.user._id).select("+axxUserId");
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
@@ -72,7 +72,7 @@ router.patch("/become-provider", auth, requireRole("member"), async (req, res) =
       success: true,
       message: "Congratulations! You are now an Axxspace Provider.",
       token,
-      user: formatUserResponse(user),
+      user: formatUserResponse(user, { includeAxxUserId: true }),
     });
   } catch (err) {
     console.error("Become provider error:", err);

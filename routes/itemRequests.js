@@ -14,7 +14,8 @@ const optionalAuth = async (req, res, next) => {
     const token = req.headers.authorization?.split(" ")[1];
     if (token) {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(decoded.userId || decoded.id);
+      const user = await User.findById(decoded.userId || decoded.id)
+        .select("name email phone role");
       if (user) {
         req.user = user;
       }
@@ -116,7 +117,7 @@ router.post("/", optionalAuth, async (req, res) => {
 router.get("/admin", protect, adminOnly, async (req, res) => {
   try {
     const requests = await ItemRequest.find()
-      .populate("user", "name email phone")
+      .populate("user", "name email phone axxUserId")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, requests });
@@ -138,7 +139,7 @@ router.patch("/admin/:id/status", protect, adminOnly, async (req, res) => {
       req.params.id,
       { status },
       { new: true }
-    ).populate("user", "name email phone");
+    ).populate("user", "name email phone axxUserId");
 
     if (!request) {
       return res.status(404).json({ error: "Request not found" });

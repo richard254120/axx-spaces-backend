@@ -384,7 +384,7 @@ export const getVerificationDetails = async (req, res) => {
 
     const verification = await Verification.findById(id)
       .populate("user", "name email phone profileImage role studentVerificationStatus standardVerificationStatus premiumVerificationStatus verificationBadges axxUserId agentListingId")
-      .populate("reviewedBy", "name email");
+      .populate("reviewedBy", "name email axxUserId");
 
     if (!verification) {
       return res.status(404).json({

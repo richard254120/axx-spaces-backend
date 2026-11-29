@@ -87,7 +87,6 @@ router.post("/invite", protect, authorize("landlord"), async (req, res) => {
       message: "Caretaker added successfully",
       caretaker: {
         id: caretaker._id,
-        axxUserId: caretaker.axxUserId,
         name: caretaker.name,
         email: caretaker.email,
         phone: caretaker.phone,
@@ -119,7 +118,7 @@ router.post("/invite", protect, authorize("landlord"), async (req, res) => {
 router.get("/my-caretakers", protect, authorize("landlord"), async (req, res) => {
   try {
     const caretakers = await User.find({ managedBy: req.user._id, role: "caretaker" })
-      .select("-password")
+      .select("name email phone profileImage role managedBy assignedProperties caretakerInviteStatus description isApproved status createdAt updatedAt")
       .populate("assignedProperties", "title location");
     res.json({ caretakers });
   } catch (error) {
@@ -167,7 +166,7 @@ router.patch("/:id/properties", protect, authorize("landlord"), async (req, res)
     await caretaker.save();
 
     const updated = await User.findById(caretaker._id)
-      .select("-password")
+      .select("name email phone profileImage role managedBy assignedProperties caretakerInviteStatus description isApproved status createdAt updatedAt")
       .populate("assignedProperties", "title location");
 
     res.json({ message: "Caretaker's properties updated", caretaker: updated });

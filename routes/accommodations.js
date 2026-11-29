@@ -255,7 +255,7 @@ router.patch("/:id/status", auth, adminOnly, async (req, res) => {
       req.params.id,
       { status },
       { new: true }
-    ).populate("owner", "name phone email");
+    ).populate("owner", "name phone email axxUserId");
 
     if (!accommodation) {
       return res.status(404).json({ error: "Accommodation not found" });
@@ -351,8 +351,8 @@ router.get("/", async (req, res) => {
     );
 
     const accommodations = await Accommodation.find(query)
-      .populate("owner", "name phone email verificationBadges axxUserId")
-      .populate("assignedAgent", "name phone agentProfile axxUserId agentListingId")
+      .populate("owner", "name phone email verificationBadges")
+      .populate("assignedAgent", "name phone agentProfile agentListingId")
       .sort({ isHomeFeature: -1, isFeatured: -1, createdAt: -1 })
       .limit(cap);
 
@@ -384,7 +384,7 @@ router.get("/", async (req, res) => {
 // ====================== OWNER PROFILE ======================
 router.get("/owner/profile", auth, async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).select("-password");
+    const user = await User.findById(req.user._id).select("+axxUserId -password");
     if (!user) return res.status(404).json({ error: "User not found" });
 
     // Get owner's accommodations
@@ -440,7 +440,7 @@ router.get("/owner/profile", auth, async (req, res) => {
 router.patch("/owner/profile", auth, async (req, res) => {
   try {
     const { name, phone } = req.body;
-    const user = await User.findById(req.user._id);
+    const user = await User.findById(req.user._id).select("+axxUserId");
     if (!user) return res.status(404).json({ error: "User not found" });
 
     if (name !== undefined) user.name = name;
@@ -528,8 +528,8 @@ router.get("/my-accommodations/all", auth, async (req, res) => {
 router.get("/:id", optionalAuth, async (req, res) => {
   try {
     const accommodation = await Accommodation.findById(req.params.id)
-      .populate("owner", "name phone email verificationBadges axxUserId")
-      .populate("assignedAgent", "name phone agentProfile axxUserId agentListingId");
+      .populate("owner", "name phone email verificationBadges")
+      .populate("assignedAgent", "name phone agentProfile agentListingId");
 
     if (!accommodation) return res.status(404).json({ error: "Accommodation not found" });
 

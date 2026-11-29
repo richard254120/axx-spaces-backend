@@ -346,8 +346,11 @@ router.get("/accommodation/:accommodationId/bookings", auth, async (req, res) =>
 // ====================== GET BOOKING DETAILS ======================
 router.get("/:id", auth, async (req, res) => {
   try {
+    const guestProjection = req.user.role === "admin"
+      ? "name email phone profileImage axxUserId"
+      : "name email phone profileImage";
     const booking = await Booking.findById(req.params.id)
-      .populate("guest", "name email phone profileImage")
+      .populate("guest", guestProjection)
       .populate("accommodation", "name type address location")
       .populate("roomType", "name capacity pricePerNight");
 

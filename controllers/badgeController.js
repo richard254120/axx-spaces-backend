@@ -77,7 +77,7 @@ export const issueBadge = async (req, res) => {
     await listing.save();
 
     // Populate the verifiedBy field
-    await listing.populate("verificationBadges.verifiedBy", "name email");
+    await listing.populate("verificationBadges.verifiedBy", "name email axxUserId");
 
     res.json({
       success: true,
@@ -208,46 +208,46 @@ export const getAllBadges = async (req, res) => {
     switch (listingType) {
       case "property":
         listings = await Property.find(query)
-          .populate("verificationBadges.verifiedBy", "name email")
-          .populate("owner", "name email")
+          .populate("verificationBadges.verifiedBy", "name email axxUserId")
+          .populate("owner", "name email axxUserId")
           .sort({ createdAt: -1 });
         break;
       case "material":
         listings = await Material.find(query)
-          .populate("verificationBadges.verifiedBy", "name email")
-          .populate("seller", "name email")
+          .populate("verificationBadges.verifiedBy", "name email axxUserId")
+          .populate("seller", "name email axxUserId")
           .sort({ createdAt: -1 });
         break;
       case "tourism":
         listings = await TourismListing.find(query)
-          .populate("verificationBadges.verifiedBy", "name email")
-          .populate("owner", "name email")
+          .populate("verificationBadges.verifiedBy", "name email axxUserId")
+          .populate("owner", "name email axxUserId")
           .sort({ createdAt: -1 });
         break;
       case "business":
         listings = await Business.find(query)
-          .populate("verificationBadges.verifiedBy", "name email")
-          .populate("owner", "name email")
+          .populate("verificationBadges.verifiedBy", "name email axxUserId")
+          .populate("owner", "name email axxUserId")
           .sort({ createdAt: -1 });
         break;
       default:
         // Get all types
         const [properties, materials, tourism, businesses] = await Promise.all([
           Property.find(query)
-            .populate("verificationBadges.verifiedBy", "name email")
-            .populate("owner", "name email")
+            .populate("verificationBadges.verifiedBy", "name email axxUserId")
+            .populate("owner", "name email axxUserId")
             .sort({ createdAt: -1 }),
           Material.find(query)
-            .populate("verificationBadges.verifiedBy", "name email")
-            .populate("seller", "name email")
+            .populate("verificationBadges.verifiedBy", "name email axxUserId")
+            .populate("seller", "name email axxUserId")
             .sort({ createdAt: -1 }),
           TourismListing.find(query)
-            .populate("verificationBadges.verifiedBy", "name email")
-            .populate("owner", "name email")
+            .populate("verificationBadges.verifiedBy", "name email axxUserId")
+            .populate("owner", "name email axxUserId")
             .sort({ createdAt: -1 }),
           Business.find(query)
-            .populate("verificationBadges.verifiedBy", "name email")
-            .populate("owner", "name email")
+            .populate("verificationBadges.verifiedBy", "name email axxUserId")
+            .populate("owner", "name email axxUserId")
             .sort({ createdAt: -1 }),
         ]);
 

@@ -49,6 +49,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
       uppercase: true,
       immutable: true,
+      select: false,
       match: [USER_ID_PATTERN, "Invalid AxxSpace user ID format"],
     },
     agentListingId: {
@@ -514,7 +515,7 @@ userSchema.index({ axxUserId: 1 }, { unique: true, sparse: true });
 userSchema.index({ agentListingId: 1 }, { unique: true, sparse: true });
 
 userSchema.pre("save", async function () {
-  if (this.isNew || !this.axxUserId) {
+  if (this.isNew || (this.isSelected("axxUserId") && !this.axxUserId)) {
     const allocation = await generateUserId(this.role);
     this.axxUserId = allocation.id;
   }

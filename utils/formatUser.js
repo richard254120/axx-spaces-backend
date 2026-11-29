@@ -1,5 +1,5 @@
 /** Safe user object for API responses (no password) */
-export function formatUserResponse(user) {
+export function formatUserResponse(user, { includeAxxUserId = false } = {}) {
   if (!user) return null;
   const obj = user.toObject ? user.toObject() : user;
   return {
@@ -10,7 +10,9 @@ export function formatUserResponse(user) {
     phone: obj.phone,
     isWhatsAppNumber: obj.isWhatsAppNumber ?? true,
     role: obj.role,
-    axxUserId: obj.axxUserId,
+    ...(includeAxxUserId && obj.axxUserId !== undefined
+      ? { axxUserId: obj.axxUserId }
+      : {}),
     agentListingId: obj.agentListingId,
     agentProfile: obj.agentProfile?.agencyId
       ? { agencyId: obj.agentProfile.agencyId }

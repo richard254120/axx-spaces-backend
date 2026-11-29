@@ -6,9 +6,9 @@ import AxxGoBanned from "../models/AxxGoBanned.js";
 import { processAndStoreAxxGoImages } from "../utils/axxgoImageProcessor.js";
 import { sendAxxGoManageEmail } from "../utils/axxgoEmail.js";
 
-// Derive the poster's public ID from the existing user reference. Keep the
-// established user reference shape in responses and leave manageToken intact.
-function serializeAxxGoListing(listing) {
+// Keep the established user reference shape in responses. Private user IDs are
+// opt-in for self/admin callers and must never be emitted as null placeholders.
+function serializeAxxGoListing(listing, { includeAxxUserId = false } = {}) {
   if (!listing) return listing;
 
   const data = listing.toObject ? listing.toObject() : { ...listing };
@@ -19,10 +19,11 @@ function serializeAxxGoListing(listing) {
       ? data.user
       : null;
 
-  data.poster = {
-    ...(data.poster || {}),
-    axxUserId: populatedUser?.axxUserId || null,
-  };
+  data.poster = { ...(data.poster || {}) };
+  delete data.poster.axxUserId;
+  if (includeAxxUserId && populatedUser?.axxUserId) {
+    data.poster.axxUserId = populatedUser.axxUserId;
+  }
 
   if (populatedUser?._id) {
     data.user = populatedUser._id;
@@ -309,7 +310,7 @@ export async function createListing(req, res) {
     return res.status(201).json({
       success: true,
       message: "Listing published successfully! It is now live on AxxJunks.",
-      listing: serializeAxxGoListing(newListing),
+      listing: serializeAxxGoListing(newListing, { includeAxxUserId: true }),
       manageToken,
       manageUrl: `${frontendBase}/axxjunks/manage/${manageToken}`,
       listingUrl: `${frontendBase}/axxjunks/listing/${newListing._id}`,
@@ -383,7 +384,6 @@ export async function getListings(req, res) {
     const [listings, total] = await Promise.all([
       AxxGoListing.find(query)
         .select("-manageToken -ip") // Keep management token secret
-        .populate("user", "axxUserId")
         .sort(sortOptions)
         .skip(skip)
         .limit(limitNum)
@@ -412,8 +412,7 @@ export async function getListingById(req, res) {
   try {
     const { id } = req.params;
     const listing = await AxxGoListing.findById(id)
-      .select("-manageToken -ip")
-      .populate("user", "axxUserId");
+      .select("-manageToken -ip");
 
     if (!listing) {
       return res.status(404).json({ error: "Listing not found." });
@@ -487,8 +486,7 @@ export async function getListingByManageToken(req, res) {
     const { token } = req.params;
     if (!token) return res.status(400).json({ error: "Manage token is required." });
 
-    const listing = await AxxGoListing.findOne({ manageToken: token })
-      .populate("user", "axxUserId");
+    const listing = await AxxGoListing.findOne({ manageToken: token });
     if (!listing) {
       return res.status(404).json({ error: "Invalid or expired management link." });
     }
@@ -580,7 +578,6 @@ export async function updateListingByManageToken(req, res) {
     }
 
     await listing.save();
-    await listing.populate("user", "axxUserId");
 
     return res.json({
       success: true,
@@ -654,7 +651,7 @@ export async function getMyListings(req, res) {
     return res.json({
       success: true,
       count: listings.length,
-      listings: listings.map((listing) => serializeAxxGoListing(listing)),
+      listings: listings.map((listing) => serializeAxxGoListing(listing, { includeAxxUserId: true })),
     });
   } catch (error) {
     console.error("Get my listings error:", error);
@@ -692,7 +689,7 @@ export async function adminGetReports(req, res) {
       success: true,
       reports: reports.map((report) => ({
         ...report,
-        listing: serializeAxxGoListing(report.listing),
+        listing: serializeAxxGoListing(report.listing, { includeAxxUserId: true }),
       })),
       pagination: {
         total,

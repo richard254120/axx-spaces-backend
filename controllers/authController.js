@@ -64,7 +64,7 @@ export const updateMoverProfile = async (req, res) => {
         },
       },
       { new: true, runValidators: true }
-    ).select("-password");
+    ).select("+axxUserId -password");
 
     if (!updatedMover) {
       return res.status(404).json({ message: "Mover profile not found" });

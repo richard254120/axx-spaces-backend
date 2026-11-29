@@ -74,7 +74,7 @@ router.post("/register", async (req, res) => {
       success: true,
       message: "Seller account created! You're signed in and ready to post.",
       token,
-      user: formatUserResponse(seller),
+      user: formatUserResponse(seller, { includeAxxUserId: true }),
     });
   } catch (error) {
     console.error("Seller register error:", error);
@@ -93,7 +93,7 @@ router.post("/login", async (req, res) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    const seller = await User.findOne({ email: normalizedEmail, role: "seller" }).select("+password");
+    const seller = await User.findOne({ email: normalizedEmail, role: "seller" }).select("+axxUserId +password");
     if (!seller) {
       return res.status(401).json({ error: "No seller account found with this email" });
     }
@@ -118,7 +118,7 @@ router.post("/login", async (req, res) => {
     res.json({
       success: true,
       token,
-      user: formatUserResponse(seller),
+      user: formatUserResponse(seller, { includeAxxUserId: true }),
     });
   } catch (error) {
     console.error("Seller login error:", error);

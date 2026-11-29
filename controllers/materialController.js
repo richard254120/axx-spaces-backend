@@ -125,7 +125,7 @@ export const getApprovedMaterials = async (req, res) => {
     );
 
     const materials = await Material.find(filter)
-      .populate("seller", "name phone isApproved verificationBadges axxUserId")
+      .populate("seller", "name phone isApproved verificationBadges")
       .sort({ createdAt: -1 })
       .limit(limit ? parseInt(limit) : 50);
 
@@ -150,7 +150,7 @@ export const getMyMaterials = async (req, res) => {
 export const getMaterialById = async (req, res) => {
   try {
     const material = await Material.findById(req.params.id)
-      .populate("seller", "name phone email isApproved verificationBadges axxUserId");
+      .populate("seller", "name phone email isApproved verificationBadges");
 
     if (!material) return res.status(404).json({ error: "Material not found" });
 
@@ -172,7 +172,7 @@ export const approveMaterial = async (req, res) => {
       //  FIXED: status is now "active" to match the public fetch filter
       { status: "active", isVerified: true },
       { new: true }
-    ).populate("seller", "email");
+    ).populate("seller", "email axxUserId");
     if (!material) return res.status(404).json({ error: "Material not found" });
     await sendMaterialApprovalEmail(material.seller.email, material.title);
     await AuditLog.create({

@@ -174,7 +174,7 @@ router.patch("/:id/reject", auth, async (req, res) => {
 router.get("/sellers/verified", async (req, res) => {
   try {
     const verified = await SellerVerification.find({ status: "verified" })
-      .populate("seller", "name phone axxUserId")
+      .populate("seller", "name phone")
       .select("seller rating completedTransactions responseTime");
 
     res.json(verified);

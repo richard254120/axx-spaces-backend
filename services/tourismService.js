@@ -219,7 +219,7 @@ export async function getOwnerProfile(ownerId) {
   const listings = await TourismListing.find({ owner: ownerId }).sort({ createdAt: -1 });
 
   return {
-    user: formatUserResponse(user),
+    user: formatUserResponse(user, { includeAxxUserId: true }),
     stats: {
       total: listings.length,
       pending: listings.filter((l) => l.status === "pending").length,

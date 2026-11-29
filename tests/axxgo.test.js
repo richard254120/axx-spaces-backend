@@ -9,6 +9,8 @@ import axxgoRoutes from "../routes/axxgo.js";
 import AxxGoListing from "../models/AxxGoListing.js";
 import AxxGoReport from "../models/AxxGoReport.js";
 import User from "../models/User.js";
+import { formatUserResponse } from "../utils/formatUser.js";
+import { optionalAuth, protect } from "../middleware/auth.js";
 
 const app = express();
 app.use(express.json());
@@ -23,6 +25,45 @@ let testUser;
 let testUserId;
 let authToken;
 let guestToken;
+let guestUserId;
+
+const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
+
+describe("User-ID privacy controls", () => {
+  test("axxUserId is hidden by default and immutable", () => {
+    const path = User.schema.path("axxUserId");
+    assert.strictEqual(path.options.select, false);
+    assert.strictEqual(path.options.immutable, true);
+    assert.ok(path.options.match);
+    assert.ok(
+      User.schema.indexes().some(
+        ([fields, options]) => fields.axxUserId === 1 && options.unique && options.sparse
+      )
+    );
+  });
+
+  test("formatUserResponse only includes axxUserId when explicitly requested", () => {
+    const source = {
+      _id: "507f1f77bcf86cd799439011",
+      name: "Privacy Test",
+      email: "privacy@example.com",
+      phone: "0700000000",
+      role: "member",
+      axxUserId: "AS5000001",
+      agentListingId: "8AG00001",
+      password: "must-not-leak",
+    };
+
+    const publicUser = formatUserResponse(source);
+    assert.strictEqual(hasOwn(publicUser, "axxUserId"), false);
+    assert.strictEqual(publicUser.password, undefined);
+    assert.strictEqual(publicUser.agentListingId, "8AG00001");
+
+    const privateUser = formatUserResponse(source, { includeAxxUserId: true });
+    assert.strictEqual(privateUser.axxUserId, "AS5000001");
+    assert.strictEqual(privateUser.password, undefined);
+  });
+});
 
 describe("AxxJunks Classifieds Backend API Tests", () => {
   let createdListingId;
@@ -72,6 +113,9 @@ describe("AxxJunks Classifieds Backend API Tests", () => {
     });
     testUserId = testUser._id.toString();
 
+    // Schema-level privacy must not change allocation on creation.
+    assert.ok(testUser.axxUserId, "New users must still receive an AxxSpace user ID");
+
     authToken = jwt.sign(
       { userId: testUserId, role: "member" },
       process.env.JWT_SECRET,
@@ -86,8 +130,9 @@ describe("AxxJunks Classifieds Backend API Tests", () => {
       phone: "0700000000",
       role: "guest",
     });
+    guestUserId = guestUser._id.toString();
     guestToken = jwt.sign(
-      { userId: guestUser._id.toString(), role: "guest" },
+      { userId: guestUserId, role: "guest" },
       process.env.JWT_SECRET,
       { algorithm: "HS256" }
     );
@@ -110,6 +155,9 @@ describe("AxxJunks Classifieds Backend API Tests", () => {
     if (testUserId) {
       await User.findByIdAndDelete(testUserId).catch(() => {});
     }
+    if (guestUserId) {
+      await User.findByIdAndDelete(guestUserId).catch(() => {});
+    }
     if (server) {
       await new Promise((resolve) => server.close(resolve));
     }
@@ -119,6 +167,42 @@ describe("AxxJunks Classifieds Backend API Tests", () => {
     if (mongodProc) {
       mongodProc.kill("SIGTERM");
     }
+  });
+
+  test("0a. Default user queries hide axxUserId without regenerating it on save", async () => {
+    const publicUser = await User.findById(testUserId);
+    assert.strictEqual(publicUser.axxUserId, undefined);
+    assert.strictEqual(publicUser.isSelected("axxUserId"), false);
+
+    const expectedId = testUser.axxUserId;
+    publicUser.name = "John Registered Updated";
+    await publicUser.save();
+
+    const privateUser = await User.findById(testUserId).select("+axxUserId -password");
+    assert.strictEqual(privateUser.axxUserId, expectedId);
+    assert.strictEqual(privateUser.password, undefined);
+  });
+
+  test("0b. Authentication loads the owner's ID but optional auth does not", async () => {
+    const protectedReq = { headers: { authorization: `Bearer ${authToken}` } };
+    let protectCalledNext = false;
+    await protect(protectedReq, {}, () => {
+      protectCalledNext = true;
+    });
+    assert.strictEqual(protectCalledNext, true);
+    assert.strictEqual(protectedReq.user._id.toString(), testUserId);
+    assert.strictEqual(protectedReq.user.axxUserId, testUser.axxUserId);
+    assert.strictEqual(protectedReq.user.password, undefined);
+
+    const optionalReq = { headers: { authorization: `Bearer ${authToken}` } };
+    let optionalCalledNext = false;
+    await optionalAuth(optionalReq, {}, () => {
+      optionalCalledNext = true;
+    });
+    assert.strictEqual(optionalCalledNext, true);
+    assert.strictEqual(optionalReq.user._id.toString(), testUserId);
+    assert.strictEqual(optionalReq.user.axxUserId, undefined);
+    assert.strictEqual(optionalReq.user.password, undefined);
   });
 
   test("1. Reject posting if no authorization token provided (401)", async () => {
@@ -291,12 +375,20 @@ describe("AxxJunks Classifieds Backend API Tests", () => {
     assert.ok(data.listing);
     assert.strictEqual(data.listing.status, "active"); // LIVE IMMEDIATELY!
     assert.strictEqual(data.listing.user, testUserId); // Attached to registered user!
+    assert.strictEqual(data.listing.poster.axxUserId, testUser.axxUserId);
     assert.ok(data.manageToken);
     assert.ok(data.manageUrl);
     assert.match(data.message, /AxxJunks/i);
 
     createdListingId = data.listing._id;
     createdManageToken = data.manageToken;
+
+    // Simulate a legacy row that stored the private ID directly on poster.
+    // Public/manage-token serializers must remove it, not emit null.
+    await AxxGoListing.collection.updateOne(
+      { _id: data.listing._id },
+      { $set: { "poster.axxUserId": testUser.axxUserId } }
+    );
   });
 
   test("6. Retrieve user's published listings (/my-listings)", async () => {
@@ -311,6 +403,8 @@ describe("AxxJunks Classifieds Backend API Tests", () => {
     assert.ok(Array.isArray(data.listings));
     const found = data.listings.find((l) => l._id === createdListingId);
     assert.ok(found, "User should be able to view his published things");
+    assert.strictEqual(found.poster.axxUserId, testUser.axxUserId);
+    assert.ok(found.manageToken, "Owner management responses retain the manage token");
   });
 
   test("7. Browse listings and find the created post (Public)", async () => {
@@ -322,6 +416,8 @@ describe("AxxJunks Classifieds Backend API Tests", () => {
     const found = data.listings.find((l) => l._id === createdListingId);
     assert.ok(found, "Created listing should appear in browse results");
     assert.strictEqual(found.manageToken, undefined, "manageToken must not be leaked in public API");
+    assert.strictEqual(hasOwn(found.poster, "axxUserId"), false);
+    assert.ok(found.listingId, "Public listing IDs remain available");
   });
 
   test("8. View single listing by ID (Public)", async () => {
@@ -331,6 +427,8 @@ describe("AxxJunks Classifieds Backend API Tests", () => {
     assert.strictEqual(data.success, true);
     assert.strictEqual(data.listing._id, createdListingId);
     assert.strictEqual(data.listing.manageToken, undefined, "manageToken must not be leaked in public API");
+    assert.strictEqual(hasOwn(data.listing.poster, "axxUserId"), false);
+    assert.ok(data.listing.listingId, "Public listing IDs remain available");
   });
 
   test("9. Manage listing using secret token - update status to 'sold'", async () => {
@@ -339,6 +437,8 @@ describe("AxxJunks Classifieds Backend API Tests", () => {
     assert.strictEqual(getRes.status, 200);
     const getData = await getRes.json();
     assert.strictEqual(getData.listing._id, createdListingId);
+    assert.strictEqual(hasOwn(getData.listing.poster, "axxUserId"), false);
+    assert.strictEqual(getData.listing.manageToken, createdManageToken);
 
     // Update status to 'sold'
     const updateRes = await fetch(`${baseUrl}/manage/${createdManageToken}`, {
@@ -353,6 +453,8 @@ describe("AxxJunks Classifieds Backend API Tests", () => {
     const updateData = await updateRes.json();
     assert.strictEqual(updateData.listing.status, "sold");
     assert.strictEqual(updateData.listing.price, 50000);
+    assert.strictEqual(hasOwn(updateData.listing.poster, "axxUserId"), false);
+    assert.strictEqual(updateData.listing.manageToken, createdManageToken);
 
     // Revert to active for remaining tests
     await fetch(`${baseUrl}/manage/${createdManageToken}`, {

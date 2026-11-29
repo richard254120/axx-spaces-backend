@@ -35,7 +35,7 @@ router.post("/apply", auth, async (req, res) => {
       return res.status(400).json({ error: "Phone, county, bio, ID number, ID photo, and selfie are required" });
     }
 
-    const user = await User.findById(req.user._id);
+    const user = await User.findById(req.user._id).select("+axxUserId");
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
@@ -87,7 +87,7 @@ router.get("/", auth, adminOnly, async (req, res) => {
     }
 
     const agents = await User.find(filter)
-      .select("-password")
+      .select("+axxUserId -password")
       .sort({ createdAt: -1 });
 
     res.json(agents);
@@ -118,7 +118,7 @@ router.get("/verified", async (req, res) => {
         { _id: { $in: agentsWithProperties } }
       ]
     })
-      .select("-password")
+      .select("name email phone profileImage role agentListingId agentProfile county isApproved verificationBadges createdAt updatedAt")
       .sort({ name: 1 });
 
     // Fetch properties for each agent to get their listing locations
@@ -153,7 +153,9 @@ router.get("/verified", async (req, res) => {
 // Public - get a single agent's profile and their approved listings
 router.get("/:id/public", async (req, res) => {
   try {
-    const agent = await User.findById(req.params.id).select("-password -idPhotoFront -selfiePhoto").lean();
+    const agent = await User.findById(req.params.id)
+      .select("name email phone profileImage role agentListingId agentProfile county isApproved verificationBadges createdAt updatedAt")
+      .lean();
 
     if (!agent || agent.role !== "agent") {
       return res.status(404).json({ error: "Agent not found" });
@@ -172,7 +174,6 @@ router.get("/:id/public", async (req, res) => {
 
     res.json({
       _id: agent._id,
-      axxUserId: agent.axxUserId,
       agentListingId: agent.agentListingId,
       name: agent.name,
       email: agent.email,
@@ -567,7 +568,7 @@ router.post("/purchase-package", auth, async (req, res) => {
       return res.status(400).json({ error: "Package tier is required" });
     }
 
-    const user = await User.findById(req.user._id);
+    const user = await User.findById(req.user._id).select("+axxUserId");
     if (!user || user.role !== "agent") {
       return res.status(403).json({ error: "Only agents can purchase packages" });
     }
@@ -718,7 +719,7 @@ router.get("/my-package", auth, async (req, res) => {
 router.get("/all-packages", auth, adminOnly, async (req, res) => {
   try {
     const agents = await User.find({ role: "agent" })
-      .select("-password")
+      .select("+axxUserId -password")
       .lean();
 
     const agentsWithPackages = await Promise.all(
@@ -869,7 +870,7 @@ router.get("/pending-purchases", auth, adminOnly, async (req, res) => {
       role: "agent",
       "agentProfile.pendingPackagePurchase.status": "pending"
     })
-      .select("-password")
+      .select("+axxUserId -password")
       .lean();
 
     const pendingPurchases = agents.map(agent => ({

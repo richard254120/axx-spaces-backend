@@ -36,7 +36,8 @@ export const getAllMovers = async (req, res) => {
       query.isFeatured = true;
     }
 
-    const movers = await User.find(query).select("-password");
+    const movers = await User.find(query)
+      .select("name email phone profileImage role county experienceYears vehicleType services description pricing portfolioImages certifications insurance isApproved isFeatured isFeaturedMover rating reviewCount featuredStartDate featuredEndDate createdAt updatedAt");
     res.json(movers);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -47,9 +48,9 @@ export const getAllMovers = async (req, res) => {
 // @route   GET /api/movers/profile
 export const getMoverProfile = async (req, res) => {
   try {
-    const mover = await User.findById(req.user._id || req.user.id).select("-password");
+    const mover = await User.findById(req.user._id || req.user.id).select("+axxUserId -password");
     if (!mover) return res.status(404).json({ message: "Mover not found" });
-    res.json(formatUserResponse(mover));
+    res.json(formatUserResponse(mover, { includeAxxUserId: true }));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -66,7 +67,7 @@ export const updateMoverProfile = async (req, res) => {
       req.user.id,
       { $set: safeFields },
       { new: true, runValidators: true }
-    ).select("-password");
+    ).select("+axxUserId -password");
 
     if (!updatedMover) return res.status(404).json({ message: "Mover not found" });
 

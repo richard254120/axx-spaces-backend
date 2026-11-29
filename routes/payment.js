@@ -1201,7 +1201,7 @@ router.get("/featured-movers", async (req, res) => {
       isFeaturedMover: true,
       featuredEndDate: { $gt: new Date() },
     })
-      .select("-password")
+      .select("name email phone profileImage role county description experienceYears vehicleType services pricing portfolioImages certifications insurance isApproved isFeatured isFeaturedMover rating reviewCount featuredStartDate featuredEndDate createdAt updatedAt")
       .sort({ featuredStartDate: -1 })
       .limit(10);
 
@@ -1416,7 +1416,7 @@ router.get("/pending-bank-payments", auth, async (req, res) => {
     const users = await User.find({
       "paymentHistory.paymentMethod": "bank_transfer",
       "paymentHistory.status": "pending"
-    }).select("-password");
+    }).select("+axxUserId -password");
 
     console.log("Found users with pending bank payments:", users.length);
 
@@ -1427,6 +1427,7 @@ router.get("/pending-bank-payments", auth, async (req, res) => {
           pendingPayments.push({
             ...payment.toObject(),
             userId: user._id,
+            axxUserId: user.axxUserId,
             userName: user.name,
             userEmail: user.email,
             userPhone: user.phone,
@@ -1452,7 +1453,7 @@ router.get("/notifications", auth, async (req, res) => {
     }
 
     const notifications = await Notification.find({ type: { $ne: "item_request" } })
-      .populate("userId", "name phone email")
+      .populate("userId", "name phone email axxUserId")
       .populate("propertyId", "title")
       .populate("materialId", "title")
       .populate("tourismId", "title")
