@@ -88,6 +88,7 @@ async function deliverMessage(conversation, sender, text) {
   );
 
   try {
+    const contextField = CONTEXT_NOTIFICATION_FIELDS[conversation.contextType];
     await Notification.create({
       type: "message",
       userId: recipientId,
@@ -96,8 +97,10 @@ async function deliverMessage(conversation, sender, text) {
       userEmail: sender.email,
       message: `${sender.name}: ${text.slice(0, 160)}`,
       conversationId: conversation._id,
-      [CONTEXT_NOTIFICATION_FIELDS[conversation.contextType]]:
-        conversation.contextId,
+      // Direct ("profile") chats have no listing to link to.
+      ...(contextField && conversation.contextId
+        ? { [contextField]: conversation.contextId }
+        : {}),
     });
   } catch (notifyErr) {
     // A notification failure must never block the message itself.
@@ -112,13 +115,168 @@ async function deliverMessage(conversation, sender, text) {
       type: "message",
       conversationId: String(conversation._id),
       senderName: sender.name,
-      contextTitle: conversation.contextTitle || "Listing",
+      contextTitle: conversation.contextTitle || "Direct message",
       contextType: conversation.contextType,
     },
   }).catch(() => {});
 
   return message;
 }
+
+// ---------------------------------------------------------------------------
+// Direct chats by AXX User ID
+// ---------------------------------------------------------------------------
+const AXX_ID_RE = /^[A-Z0-9-]{4,20}$/;
+const NEW_CHATS_PER_HOUR = 10;
+const LOOKUPS_PER_HOUR = 30;
+const HOUR = 60 * 60 * 1000;
+
+// In-memory limiter (resets when the server restarts).
+const lookupHits = new Map();
+
+function lookupAllowed(userId) {
+  const now = Date.now();
+  const hits = (lookupHits.get(userId) || []).filter((t) => now - t < HOUR);
+  if (hits.length >= LOOKUPS_PER_HOUR) {
+    lookupHits.set(userId, hits);
+    return false;
+  }
+  hits.push(now);
+  lookupHits.set(userId, hits);
+  return true;
+}
+
+// Only users who own a property, accommodation or business can start direct
+// chats. Anyone can still reply inside a thread that was opened with them.
+async function canStartDirectChats(userId) {
+  const found = await Promise.all([
+    Property.exists({ owner: userId }),
+    Accommodation.exists({ owner: userId }),
+    Business.exists({ owner: userId }),
+  ]);
+  return found.some(Boolean);
+}
+
+// Name and photo only. Never phone or email.
+async function findByAxxId(raw) {
+  const id = String(raw || "").trim().toUpperCase();
+  if (!AXX_ID_RE.test(id)) return null;
+  return User.findOne({ axxUserId: id }).select("name profileImage");
+}
+
+// GET /api/conversations/lookup/:axxUserId — preview who an ID belongs to
+router.get("/lookup/:axxUserId", auth, async (req, res) => {
+  try {
+    if (!(await canStartDirectChats(req.user._id))) {
+      return res
+        .status(403)
+        .json({ error: "Only property and business owners can start new chats" });
+    }
+    if (!lookupAllowed(String(req.user._id))) {
+      return res.status(429).json({ error: "Too many lookups. Try again later." });
+    }
+
+    const user = await findByAxxId(req.params.axxUserId);
+    if (!user || String(user._id) === String(req.user._id)) {
+      return res.status(404).json({ error: "No user found with that ID" });
+    }
+
+    res.json({
+      success: true,
+      user: { name: user.name, profileImage: user.profileImage || "" },
+    });
+  } catch (err) {
+    console.error("Lookup error:", err);
+    res.status(500).json({ error: "Lookup failed" });
+  }
+});
+
+// POST /api/conversations/direct  { axxUserId, message }
+router.post("/direct", auth, async (req, res) => {
+  try {
+    const me = String(req.user._id);
+    const { axxUserId, message } = req.body || {};
+
+    if (!(await canStartDirectChats(req.user._id))) {
+      return res
+        .status(403)
+        .json({ error: "Only property and business owners can start new chats" });
+    }
+    if (!lookupAllowed(me)) {
+      return res.status(429).json({ error: "Too many attempts. Try again later." });
+    }
+
+    const text = typeof message === "string" ? message.trim() : "";
+    if (!text) {
+      return res.status(400).json({ error: "Write a first message" });
+    }
+    if (text.length > 2000) {
+      return res.status(400).json({ error: "Message cannot exceed 2000 characters" });
+    }
+
+    const peer = await findByAxxId(axxUserId);
+    if (!peer || String(peer._id) === me) {
+      return res.status(404).json({ error: "No user found with that ID" });
+    }
+
+    const participantKey = buildParticipantKey("profile", null, me, peer._id);
+    let conversation = await Conversation.findOne({ participantKey });
+
+    if (!conversation) {
+      const recent = await Conversation.countDocuments({
+        createdBy: req.user._id,
+        contextType: "profile",
+        createdAt: { $gte: new Date(Date.now() - HOUR) },
+      });
+      if (recent >= NEW_CHATS_PER_HOUR) {
+        return res
+          .status(429)
+          .json({ error: "You've started too many new chats. Try again later." });
+      }
+
+      try {
+        conversation = await Conversation.create({
+          contextType: "profile",
+          contextTitle: "",
+          participantIds: [me, peer._id],
+          participantKey,
+          createdBy: req.user._id,
+        });
+      } catch (createErr) {
+        if (createErr.code === 11000) {
+          conversation = await Conversation.findOne({ participantKey });
+        } else {
+          throw createErr;
+        }
+      }
+    }
+
+    if (!conversation) {
+      return res.status(500).json({ error: "Could not open conversation" });
+    }
+
+    await Conversation.updateOne(
+      { _id: conversation._id },
+      { $pull: { archivedBy: me } }
+    );
+
+    const sent = await deliverMessage(conversation, req.user, text);
+
+    res.status(201).json({
+      success: true,
+      conversation: {
+        _id: conversation._id,
+        contextType: "profile",
+        lastMessage: conversation.lastMessage,
+        lastMessageAt: conversation.lastMessageAt,
+      },
+      message: sent,
+    });
+  } catch (err) {
+    console.error("Direct chat error:", err);
+    res.status(500).json({ error: "Failed to start conversation" });
+  }
+});
 
 // POST /api/conversations
 // Start (or find) the thread for a listing between the caller and the
@@ -188,6 +346,7 @@ router.post("/", auth, async (req, res) => {
           contextImage: context.image,
           participantIds: [me, peerId],
           participantKey,
+          createdBy: req.user._id,
         });
       } catch (createErr) {
         if (createErr.code === 11000) {
@@ -366,11 +525,7 @@ router.post("/:id/messages", auth, async (req, res) => {
       return res.status(404).json({ error: "Conversation not found" });
     }
 
-    const message = await deliverMessage(
-      conversation,
-      req.user,
-      text
-    );
+    const message = await deliverMessage(conversation, req.user, text);
 
     res.status(201).json({ success: true, message });
   } catch (err) {

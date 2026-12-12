@@ -4,12 +4,15 @@ const conversationSchema = new mongoose.Schema(
   {
     contextType: {
       type: String,
-      enum: ["property", "accommodation", "business"],
+      enum: ["property", "accommodation", "business", "profile"],
       required: true,
     },
+    // Listing chats point at a listing. Direct ("profile") chats have none.
     contextId: {
       type: mongoose.Schema.Types.ObjectId,
-      required: true,
+      required: function () {
+        return this.contextType !== "profile";
+      },
       index: true,
     },
     // Snapshot of the listing so the inbox still renders if the listing is
@@ -36,6 +39,13 @@ const conversationSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+      index: true,
+    },
+    // Who started the thread (used for the new-chats-per-hour limit).
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
       index: true,
     },
     lastMessage: {
@@ -71,7 +81,7 @@ conversationSchema.index({ participantIds: 1, lastMessageAt: -1 });
 
 export function buildParticipantKey(contextType, contextId, a, b) {
   const ids = [String(a), String(b)].sort();
-  return `${contextType}:${String(contextId)}:${ids[0]}:${ids[1]}`;
+  return `${contextType}:${String(contextId || "direct")}:${ids[0]}:${ids[1]}`;
 }
 
 const Conversation =
