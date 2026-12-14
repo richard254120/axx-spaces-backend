@@ -1,6 +1,6 @@
 import User from "../models/User.js";
 import Property from "../models/Property.js";
-import { getPackage, getMaxListings } from "../config/agentPackages.js";
+import { getEffectiveAgentListingLimit } from "../config/agentPackages.js";
 
 /**
  * Middleware to validate agent package limits before allowing new listings
@@ -21,56 +21,26 @@ export const validateAgentListingLimit = async (req, res, next) => {
       return res.status(403).json({ error: "User must be an agent to create listings" });
     }
 
-    // Get the agent's current package tier
-    const currentTier = agent.agentProfile?.subscriptionTier || "none";
-    
-    // Check if subscription is active
-    const expiresAt = agent.agentProfile?.subscriptionExpiresAt;
-    const now = new Date();
-    const isActive = expiresAt && new Date(expiresAt) > now;
+    const { limit: maxListings, tier: effectiveTier, packageConfig } = getEffectiveAgentListingLimit(agent);
 
-    if (!isActive && currentTier !== "none") {
-      return res.status(403).json({ 
-        error: "Your agent package has expired. Please renew your subscription to add more listings.",
-        expired: true,
-        expiresAt: expiresAt
-      });
-    }
-
-    // If agent has no package, they can't add listings
-    if (currentTier === "none") {
-      return res.status(403).json({ 
-        error: "You need to purchase an agent package to create listings. Please select a package to get started.",
-        needsPackage: true
-      });
-    }
-
-    // Get package configuration
-    const packageConfig = getPackage(currentTier);
-    if (!packageConfig) {
-      return res.status(400).json({ error: "Invalid package tier" });
-    }
-
-    // Verified agents have unlimited listings
-    if (currentTier === "verified") {
+    if (maxListings === Infinity) {
       return next();
     }
 
     // Count active listings for this agent
     const activeListingsCount = await Property.countDocuments({
       assignedAgent: agentId,
-      status: "approved"
+      status: { $ne: "rejected" }
     });
 
     // Check if agent has reached their limit
-    const maxListings = packageConfig.maxActiveListings;
     if (activeListingsCount >= maxListings) {
       return res.status(403).json({ 
         error: `You have reached your maximum of ${maxListings} active listings for the ${packageConfig.name} package. Please upgrade your package to add more listings.`,
         limitReached: true,
         currentListings: activeListingsCount,
         maxListings: maxListings,
-        currentTier: currentTier
+        currentTier: effectiveTier
       });
     }
 
@@ -100,40 +70,17 @@ export const validateAgentBulkListingLimit = (maxToAdd) => {
         return res.status(403).json({ error: "User must be an agent to create listings" });
       }
 
-      const currentTier = agent.agentProfile?.subscriptionTier || "none";
-      const expiresAt = agent.agentProfile?.subscriptionExpiresAt;
-      const now = new Date();
-      const isActive = expiresAt && new Date(expiresAt) > now;
+      const { limit: maxListings } = getEffectiveAgentListingLimit(agent);
 
-      if (!isActive && currentTier !== "none") {
-        return res.status(403).json({ 
-          error: "Your agent package has expired. Please renew your subscription to add more listings.",
-          expired: true
-        });
-      }
-
-      if (currentTier === "none") {
-        return res.status(403).json({ 
-          error: "You need to purchase an agent package to create listings.",
-          needsPackage: true
-        });
-      }
-
-      const packageConfig = getPackage(currentTier);
-      if (!packageConfig) {
-        return res.status(400).json({ error: "Invalid package tier" });
-      }
-
-      if (currentTier === "verified") {
+      if (maxListings === Infinity) {
         return next();
       }
 
       const activeListingsCount = await Property.countDocuments({
         assignedAgent: agentId,
-        status: "approved"
+        status: { $ne: "rejected" }
       });
 
-      const maxListings = packageConfig.maxActiveListings;
       const availableSlots = maxListings - activeListingsCount;
 
       if (maxToAdd > availableSlots) {

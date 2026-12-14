@@ -6,10 +6,10 @@ const AGENT_PACKAGES = {
     name: "BASIC",
     price: 0,
     currency: "KSh",
-    maxActiveListings: 5,
+    maxActiveListings: 20,
     features: [
       "Agent profile",
-      "Up to 5 active listings",
+      "Up to 20 active listings",
       "Standard Axxspace QR code",
       "Digital profile link"
     ],
@@ -88,39 +88,39 @@ const calculateExpiryDate = (days = PACKAGE_DURATION_DAYS) => {
   return date;
 };
 
+// Resolve effective listing cap for an agent; falls back to free tier (basic = 20)
+// when no paid package is active.
+const getEffectiveAgentListingLimit = (agent) => {
+  const tier = agent?.agentProfile?.subscriptionTier || "none";
+  const expiresAt = agent?.agentProfile?.subscriptionExpiresAt;
+  const isActive = expiresAt && new Date(expiresAt) > new Date();
+
+  if (tier === "verified" && (isActive || !expiresAt)) {
+    return { limit: Infinity, tier: "verified", packageConfig: AGENT_PACKAGES.verified };
+  }
+
+  const pkg = getPackage(tier);
+  if (pkg && pkg.price > 0 && isActive) {
+    return { limit: pkg.maxActiveListings, tier, packageConfig: pkg };
+  }
+
+  return {
+    limit: AGENT_PACKAGES.basic.maxActiveListings,
+    tier: "basic",
+    packageConfig: AGENT_PACKAGES.basic,
+  };
+};
+
 // Helper function to check if agent can add more listings
 const canAddListing = (agent) => {
-  const tier = agent.agentProfile?.subscriptionTier || "none";
-  const packageConfig = getPackage(tier);
-
-  if (!packageConfig) {
-    return false;
-  }
-
-  // Verified agents have unlimited listings
-  if (tier === "verified") {
-    return true;
-  }
-
-  // Check if subscription is active
-  if (!agent.agentProfile?.subscriptionExpiresAt) {
-    return false;
-  }
-
-  const now = new Date();
-  if (new Date(agent.agentProfile.subscriptionExpiresAt) < now) {
-    return false;
-  }
-
-  // Count active listings for this agent
-  // This will be handled in the route/middleware
-  return true;
+  const { limit } = getEffectiveAgentListingLimit(agent);
+  return limit > 0;
 };
 
 // Helper function to get max listings for a tier
 const getMaxListings = (tier) => {
   const packageConfig = getPackage(tier);
-  return packageConfig ? packageConfig.maxActiveListings : 0;
+  return packageConfig ? packageConfig.maxActiveListings : AGENT_PACKAGES.basic.maxActiveListings;
 };
 
 export {
@@ -130,5 +130,6 @@ export {
   getAllPackages,
   calculateExpiryDate,
   canAddListing,
-  getMaxListings
+  getMaxListings,
+  getEffectiveAgentListingLimit
 };

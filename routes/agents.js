@@ -5,7 +5,7 @@ import Property from "../models/Property.js";
 import Notification from "../models/Notification.js";
 import AgentQRScan from "../models/AgentQRScan.js";
 import { auth, adminOnly } from "../middleware/auth.js";
-import { getPackage, getAllPackages, calculateExpiryDate, getMaxListings } from "../config/agentPackages.js";
+import { getPackage, getAllPackages, calculateExpiryDate, getMaxListings, getEffectiveAgentListingLimit } from "../config/agentPackages.js";
 import { getAgentScanStats, getAgentDashboardSummary } from "../controllers/agentAnalyticsController.js";
 
 const router = express.Router();
@@ -692,20 +692,21 @@ router.get("/my-package", auth, async (req, res) => {
     const expiresAt = user.agentProfile?.subscriptionExpiresAt;
     const now = new Date();
     const isActive = expiresAt && new Date(expiresAt) > now;
+    const effective = getEffectiveAgentListingLimit(user);
 
     // Count active listings for this agent
     const activeListingsCount = await Property.countDocuments({
-      assignedAgent: user._id,
-      status: "approved"
+      $or: [{ owner: user._id }, { assignedAgent: user._id }],
+      status: { $ne: "rejected" }
     });
 
     res.json({
       currentTier: currentTier,
       isActive: isActive,
       expiresAt: expiresAt,
-      package: packageConfig,
+      package: packageConfig || effective.packageConfig,
       activeListingsCount: activeListingsCount,
-      canAddMore: isActive && (currentTier === "verified" || activeListingsCount < (packageConfig?.maxActiveListings || 0)),
+      canAddMore: effective.limit === Infinity || activeListingsCount < effective.limit,
       packageHistory: user.agentProfile?.packageHistory || [],
     });
   } catch (error) {

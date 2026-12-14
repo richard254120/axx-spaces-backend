@@ -10,6 +10,7 @@ import { sendPropertyEmail, sendPropertyApprovalEmail } from "../utils/email.js"
 import security from "../middleware/security.js";
 import { trackPropertyView } from "../middleware/viewTracking.js";
 import { getEffectiveListingLimit } from "../config/providerPackages.js";
+import { getEffectiveAgentListingLimit } from "../config/agentPackages.js";
 
 const router = express.Router();
 
@@ -26,10 +27,12 @@ router.post(["/", "/create"], auth, requireRole("landlord", "agent", "host", "ad
       });
     }
 
-    // Free-tier listing cap — paid provider subscriptions raise the limit
+    // Free-tier listing cap — paid provider/agent subscriptions raise the limit
     if (!["admin", "team"].includes(req.user.role)) {
-      const capUser = await User.findById(req.user._id).select("providerSubscription role");
-      const { limit, tier } = getEffectiveListingLimit(capUser, "landlord");
+      const capUser = await User.findById(req.user._id).select("providerSubscription agentProfile role");
+      const { limit, tier } = req.user.role === "agent"
+        ? getEffectiveAgentListingLimit(capUser)
+        : getEffectiveListingLimit(capUser, "landlord");
       if (limit !== Infinity) {
         const activeCount = await Property.countDocuments({ owner: req.user._id, status: { $ne: "rejected" } });
         if (activeCount >= limit) {
